@@ -563,6 +563,7 @@ const Login: React.FC<{ onNavigateToSignup: () => void; onNavigateToCreateSchool
             <SchoolLogoIcon className="w-7 h-7 sm:w-8 sm:h-8 text-white" />
           </div>
           <h2 className="text-lg sm:text-xl font-bold text-slate-800">{t('auth.schoolPortalSignIn')}</h2>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">{t('auth.signInPurpose')}</p>
         </div>
 
         {/* Form Section */}
@@ -677,6 +678,10 @@ const Login: React.FC<{ onNavigateToSignup: () => void; onNavigateToCreateSchool
       <div className="mt-6 sm:mt-8 text-center max-w-md px-4">
         <h3 className="text-slate-800 font-bold text-[10px] sm:text-xs tracking-wider">{t('auth.professionalPortal')}</h3>
         <p className="text-slate-400 text-[10px] sm:text-xs mt-1">{t('auth.modernLearning')}</p>
+        {/* A real link to the Oliskey website, so people and search engines connect the app with Oliskey */}
+        <a href="https://www.oliskey.com/school" target="_blank" rel="noopener" className="inline-block text-slate-400 hover:text-slate-600 text-[10px] sm:text-xs mt-3 transition-colors">
+          {t('auth.productBy')} <span className="font-bold text-blue-600">Oliskey</span> · {t('auth.seeAllProducts')} ↗
+        </a>
       </div>
     </div>
   );

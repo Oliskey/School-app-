@@ -45,7 +45,10 @@
     "demoPortalSubtitle": "Sign in to your demo portal",
     "featuredPortals": "Featured Portals",
     "specializedPortals": "Specialized Portals",
-    "backToSchoolSignIn": "Back to School Sign In"
+    "backToSchoolSignIn": "Back to School Sign In",
+    "signInPurpose": "Sign in to Oliskey School to manage your school, classes and results.",
+    "productBy": "A product by",
+    "seeAllProducts": "See all Oliskey products"
   },
   "nav": {
     "home": "Home",

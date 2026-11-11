@@ -49,6 +49,14 @@ describe('Login Component Integration Tests', () => {
         expect(await screen.findByPlaceholderText(/Password/i)).toBeDefined();
     });
 
+    it('says what the app is for and links to the Oliskey website', async () => {
+        renderWithProviders(<Login onNavigateToSignup={vi.fn()} onNavigateToCreateSchool={vi.fn()} />);
+        expect(await screen.findByText(/Sign in to Oliskey School to manage your school, classes and results\./i)).toBeDefined();
+        const link = (await screen.findByText(/See all Oliskey products/i)).closest('a');
+        expect(link?.getAttribute('href')).toBe('https://www.oliskey.com/school');
+        expect(link?.getAttribute('target')).toBe('_blank');
+    });
+
     describe('Manual Login Flow', () => {
         it('signs in successfully with valid credentials', async () => {
             (authenticateUser as any).mockResolvedValue({
