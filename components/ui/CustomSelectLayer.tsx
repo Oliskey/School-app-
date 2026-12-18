@@ -82,6 +82,17 @@ const CustomSelectLayer: React.FC = () => {
     };
   }, [open]);
 
+  const visible = choices.filter((choice) => choice.label.toLowerCase().includes(query.toLowerCase()));
+  const choose = (choice: Choice) => {
+    if (!active || choice.disabled) return;
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+    setter?.call(active, choice.value);
+    active.dispatchEvent(new Event('input', { bubbles: true }));
+    active.dispatchEvent(new Event('change', { bubbles: true }));
+    active.focus({ preventScroll: true });
+    close();
+  };
+
   useEffect(() => {
     if (!active) return;
     const update = () => setRect(active.getBoundingClientRect());
@@ -109,17 +120,6 @@ const CustomSelectLayer: React.FC = () => {
       document.removeEventListener('pointerdown', onOutside, true);
     };
   });
-
-  const visible = choices.filter((choice) => choice.label.toLowerCase().includes(query.toLowerCase()));
-  const choose = (choice: Choice) => {
-    if (!active || choice.disabled) return;
-    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
-    setter?.call(active, choice.value);
-    active.dispatchEvent(new Event('input', { bubbles: true }));
-    active.dispatchEvent(new Event('change', { bubbles: true }));
-    active.focus({ preventScroll: true });
-    close();
-  };
 
   if (!active || !rect || typeof document === 'undefined') return null;
 
