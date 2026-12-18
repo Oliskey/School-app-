@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, Search } from 'lucide-react';
 
 /**
  * App-wide native-select replacement.
@@ -51,7 +51,8 @@ const CustomSelectLayer: React.FC = () => {
     setActive(select);
     setChoices(nextChoices);
     setQuery('');
-    setFocusedIndex(Math.max(0, nextChoices.findIndex((choice) => choice.value === select.value)));
+    const selectedIndex = nextChoices.findIndex((choice) => choice.value === select.value);
+    setFocusedIndex(selectedIndex >= 0 ? selectedIndex : 0);
     setRect(select.getBoundingClientRect());
   }, []);
 
