@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { queryClient, idbPersister } from './lib/react-query';
 import App from './App';
+import CustomSelectLayer from './components/ui/CustomSelectLayer';
 import './index.css';
 import './styles/dark-theme.css'; // generated: scripts/generate-dark-theme.mjs
 import { i18nReady } from './lib/i18n'; // initialize app-wide translations + RTL before first render
@@ -73,6 +74,7 @@ i18nReady.then(() => {
               <BranchProvider>
                 <SocketProvider>
                   <App />
+                  <CustomSelectLayer />
                 </SocketProvider>
               </BranchProvider>
             </ProfileProvider>
