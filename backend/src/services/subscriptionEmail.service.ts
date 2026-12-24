@@ -1,43 +1,33 @@
 import nodemailer from 'nodemailer';
 
 /**
- * Seven subscription email templates (per spec):
- *   1. Payment success       (with invoice PDF attached)
- *   2. 7-day renewal reminder
- *   3. 3-day renewal reminder
- *   4. Term closing day
- *   5. Vacation welcome
- *   6. Top-up charged
- *   7. Payment failed
- *
- * Pure-template module. Email transport is the same one used by EmailService.
- * If SMTP isn't configured, falls back to ethereal test inbox.
+ * Subscription emails use the same SMTP credentials as the main EmailService.
+ * Production never falls back to a test mailbox.
  */
 
 let transporter: nodemailer.Transporter | null = null;
 
 async function getTransporter(): Promise<nodemailer.Transporter> {
     if (transporter) return transporter;
-    const user = process.env.GMAIL_USER;
-    const pass = process.env.GMAIL_PASS;
+    const user = process.env.SMTP_USER?.trim();
+    const pass = process.env.SMTP_PASS?.trim();
     if (!user || !pass) {
-        const testAccount = await nodemailer.createTestAccount();
-        transporter = nodemailer.createTransport({
-            host: 'smtp.ethereal.email',
-            port: 587,
-            secure: false,
-            auth: { user: testAccount.user, pass: testAccount.pass },
-        });
-    } else {
-        transporter = nodemailer.createTransport({
-            service: 'gmail',
-            auth: { user, pass },
-        });
+        throw new Error('SMTP_USER and SMTP_PASS must be configured before subscription emails can be sent.');
     }
+    const port = Number(process.env.SMTP_PORT || 465);
+    transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST || 'smtp.gmail.com',
+        port,
+        secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : port === 465,
+        auth: { user, pass },
+        connectionTimeout: 15000,
+        greetingTimeout: 10000,
+        socketTimeout: 20000,
+    });
     return transporter;
 }
 
-const FROM = '"Oliskey Billing" <billing@oliskey.com>';
+const FROM = '"Oliskey Billing" <' + (process.env.SMTP_FROM || process.env.SMTP_USER || 'no-reply@example.com') + '>';
 
 const fmtNaira = (n: number) =>
     new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n);
