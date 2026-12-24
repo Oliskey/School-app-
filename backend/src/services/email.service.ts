@@ -50,7 +50,7 @@ export class EmailService {
             const code = Math.floor(100000 + Math.random() * 900000).toString();
 
             const info = await transport.sendMail({
-                from: '"Oliskey Admin" <${process.env.SMTP_FROM || process.env.SMTP_USER}>',
+                from: `"Oliskey Admin" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
                 to: email,
                 subject: 'Your Oliskey Verification Code',
                 html: `
@@ -104,7 +104,7 @@ export class EmailService {
         const body = esc(message).split(String.fromCharCode(10)).join('<br>');
 
         await transport.sendMail({
-            from: '"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>',
+            from: `"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
             to: email,
             subject: title,
             html: `
@@ -139,7 +139,7 @@ export class EmailService {
             ).join('');
 
             await transport.sendMail({
-                from: '"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>',
+                from: `"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
                 to: email,
                 subject: 'Account Lookup: Accounts linked to your email',
                 html: `
@@ -168,7 +168,7 @@ export class EmailService {
             const transport = await initTransporter();
 
             const info = await transport.sendMail({
-                from: '"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>',
+                from: `"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
                 to: email,
                 subject: 'Your Verification Code',
                 html: `
@@ -214,7 +214,7 @@ export class EmailService {
             const transport = await initTransporter();
 
             const info = await transport.sendMail({
-                from: '"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>',
+                from: `"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
                 to: email,
                 subject: 'Password Reset Request',
                 html: `
@@ -266,7 +266,7 @@ export class EmailService {
             const transport = await initTransporter();
 
             const info = await transport.sendMail({
-                from: '"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>',
+                from: `"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
                 to: oldEmail,
                 subject: 'Security Alert: Email change requested on your account',
                 html: `
@@ -325,7 +325,7 @@ export class EmailService {
             const portalUrl = process.env.APP_URL || 'https://app.oliskey.com';
 
             await transport.sendMail({
-                from: '"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>',
+                from: `"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
                 to: params.email,
                 subject: `💰 New Fee Assigned - ${params.feeTitle}`,
                 html: `
@@ -377,7 +377,7 @@ export class EmailService {
             const portalUrl = process.env.APP_URL || 'https://app.oliskey.com';
 
             await transport.sendMail({
-                from: '"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>',
+                from: `"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
                 to: params.email,
                 subject: `✅ Payment Received - ${params.feeTitle}`,
                 html: `
@@ -429,7 +429,7 @@ export class EmailService {
             const roleDisplay = role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
 
             const info = await transport.sendMail({
-                from: '"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>',
+                from: `"Oliskey School Management" <${process.env.SMTP_FROM || process.env.SMTP_USER}>`,
                 to: email,
                 subject: `Welcome to ${schoolName || 'Oliskey'} - Your Login Credentials`,
                 html: `
