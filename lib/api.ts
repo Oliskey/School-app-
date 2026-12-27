@@ -2660,6 +2660,14 @@ class ExpressApiClient {
         return this.post('/chat/direct', { targetUserId, schoolId });
     }
 
+    async addGroupMembers(roomId: string, memberIds: string[]): Promise<any> {
+        return this.post(`/chat/rooms/${encodeURIComponent(roomId)}/members`, { memberIds });
+    }
+
+    async removeGroupMember(roomId: string, memberId: string): Promise<any> {
+        return this.delete(`/chat/rooms/${encodeURIComponent(roomId)}/members/${encodeURIComponent(memberId)}`);
+    }
+
     async createGroupChat(name: string, memberIds: string[]): Promise<any> {
         return this.post('/chat/rooms/group', { name, memberIds });
     }
