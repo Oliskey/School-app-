@@ -2580,6 +2580,9 @@ model ChatParticipant {
   role         String    @default("member")
   joined_at    DateTime  @default(now())
   last_read_at DateTime?
+  is_pinned    Boolean   @default(false)
+  archived_at  DateTime?
+  muted_until  DateTime?
   room         ChatRoom  @relation(fields: [room_id], references: [id], onDelete: Cascade)
   user         User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
   school_id    String
