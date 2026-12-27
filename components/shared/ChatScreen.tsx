@@ -569,6 +569,26 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         }, 1500);
     };
 
+    const editOwnMessage = async (message: any) => {
+        if (!activeConversationId || !message?.id) return;
+        const nextContent = window.prompt('Edit message', String(message.content || ''));
+        if (nextContent === null || !nextContent.trim() || nextContent.trim() === String(message.content || '').trim()) return;
+        try {
+            const updated = await api.editChatMessage(activeConversationId, message.id, nextContent.trim());
+            setMessages(prev => prev.map(item => item.id === message.id ? { ...item, content: nextContent.trim(), is_edited: true, isEdited: true } : item));
+            toast.success('Message updated.');
+        } catch (error: any) { toast.error(error?.message || 'Could not edit message.'); }
+    };
+
+    const deleteOwnMessage = async (message: any) => {
+        if (!activeConversationId || !message?.id || !window.confirm('Delete this message for everyone?')) return;
+        try {
+            await api.deleteChatMessageForEveryone(activeConversationId, message.id);
+            setMessages(prev => prev.map(item => item.id === message.id ? { ...item, content: 'This message was deleted', is_deleted: true, isDeleted: true } : item));
+            toast.success('Message deleted.');
+        } catch (error: any) { toast.error(error?.message || 'Could not delete message.'); }
+    };
+
     const copyMessage = async (message: any) => {
         const value = String(message.content || message.mediaUrl || '').trim();
         if (!value) {
@@ -987,9 +1007,15 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                                 {msg.content && msg.type !== 'document' && <span>{msg.content}</span>}
                                                             </div>
 
+                                                            {isMe && msg.type === 'text' && !msg.is_deleted && (
+                                                                <>
+                                                                    <button type="button" onClick={() => editOwnMessage(msg)} className="mt-0.5 px-1 text-[10px] font-medium text-gray-400 hover:text-indigo-600">Edit</button>
+                                                                    <button type="button" onClick={() => deleteOwnMessage(msg)} className="mt-0.5 px-1 text-[10px] font-medium text-gray-400 hover:text-red-600">Delete for everyone</button>
+                                                                </>
+                                                            )}
                                                             <button
                                                                 type="button"
-                                                                onClick={() => copyMessage(msg)}
+                                                                onClick={() => copyMessage(msg)
                                                                 className="mt-0.5 px-1 text-[10px] font-medium text-gray-400 hover:text-indigo-600 active:text-indigo-700"
                                                                 aria-label="Copy message"
                                                             >
