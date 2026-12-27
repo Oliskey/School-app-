@@ -41,7 +41,11 @@ export const getChatMessages = async (req: AuthRequest, res: Response) => {
         if (!(await isRoomParticipant(roomId as string, userId))) {
             return res.status(403).json({ message: 'You are not a participant in this conversation' });
         }
-        const messages = await chatService.getChatMessages(roomId as string, resolveSchoolId(req));
+        const before = typeof req.query.before === 'string' ? new Date(req.query.before) : undefined;
+        if (before && Number.isNaN(before.getTime())) {
+            return res.status(400).json({ message: 'Invalid message cursor' });
+        }
+        const messages = await chatService.getChatMessages(roomId as string, resolveSchoolId(req), before);
         res.json(messages);
     } catch (error: any) {
         sendError(res, error, 'chat.controller.ts');
