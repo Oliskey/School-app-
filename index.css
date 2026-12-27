@@ -478,6 +478,3 @@ body { background-color: #ffffff; }
 :where(div.flex.flex-col.h-full.bg-gray-50, div.flex.flex-col.h-full.bg-gray-100) {
   background-color: #ffffff !important;
 }
-:where(div.font-sans.w-full.min-h-screen.bg-\\[\\#F0F2F5\\]) {
-  background-color: #ffffff !important;
-}
