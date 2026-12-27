@@ -410,17 +410,23 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
 
     // File upload
     const [isUploading, setIsUploading]           = useState(false);
-    const [pendingAttachments, setPendingAttachments] = useState<{ file: File; previewUrl: string; type: 'image' | 'video' | 'document' }[]>([]);
+    const [pendingAttachments, setPendingAttachments] = useState<{ file: File; previewUrl: string; type: 'image' | 'video' | 'document' | 'audio' }[]>([]);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const pendingAttachmentsRef = useRef(pendingAttachments);
     useEffect(() => { pendingAttachmentsRef.current = pendingAttachments; }, [pendingAttachments]);
     const [showEmojiPicker, setShowEmojiPicker]   = useState(false);
+    const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+    const recordingStreamRef = useRef<MediaStream | null>(null);
+    const recordingChunksRef = useRef<Blob[]>([]);
 
     // Cleanup on unmount — stop typing timer and revoke any lingering object URLs
     useEffect(() => {
         return () => {
             if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
             pendingAttachmentsRef.current.forEach(att => URL.revokeObjectURL(att.previewUrl));
+            recordingStreamRef.current?.getTracks().forEach(track => track.stop());
+            if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop();
         };
     }, []);
 
@@ -441,7 +447,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         if (!e.target.files) return;
         const allowedTypes = new Set([
             'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp',
-            'video/mp4', 'video/webm',
+            'video/mp4', 'video/webm', 'audio/mpeg', 'audio/wav', 'audio/webm',
             'application/pdf', 'application/msword',
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             'application/vnd.ms-excel',
@@ -453,10 +459,49 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         (Array.from(e.target.files) as File[]).forEach(file => {
             if (file.size > 4 * 1024 * 1024) { toast.error(`"${file.name}" is too large (max 4MB)`); return; }
             if (!allowedTypes.has(file.type)) { toast.error(`"${file.name}" is not a supported file type.`); return; }
-            const type = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : 'document';
+            const type = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'document';
             setPendingAttachments(prev => [...prev, { file, previewUrl: URL.createObjectURL(file), type }]);
         });
         if (fileInputRef.current) fileInputRef.current.value = '';
+    };
+
+    const startVoiceRecording = async () => {
+        if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+            toast.error('Voice recording is not supported by this browser.');
+            return;
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            recordingStreamRef.current = stream;
+            recordingChunksRef.current = [];
+            const preferredMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
+            const recorder = new MediaRecorder(stream, { mimeType: preferredMime });
+            mediaRecorderRef.current = recorder;
+            recorder.ondataavailable = event => {
+                if (event.data.size > 0) recordingChunksRef.current.push(event.data);
+            };
+            recorder.onerror = () => toast.error('Voice recording failed. Please try again.');
+            recorder.onstop = () => {
+                const blob = new Blob(recordingChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+                stream.getTracks().forEach(track => track.stop());
+                recordingStreamRef.current = null;
+                if (!blob.size) { toast.error('No audio was recorded.'); return; }
+                if (blob.size > 4 * 1024 * 1024) { toast.error('Voice message is too large (max 4MB).'); return; }
+                const voiceFile = new File([blob], `voice-message-${Date.now()}.webm`, { type: 'audio/webm' });
+                setPendingAttachments(prev => [...prev, { file: voiceFile, previewUrl: URL.createObjectURL(blob), type: 'audio' }]);
+            };
+            recorder.start();
+            setIsRecordingVoice(true);
+        } catch (error: any) {
+            toast.error(error?.name === 'NotAllowedError' ? 'Allow microphone access to record a voice message.' : 'Could not start voice recording.');
+        }
+    };
+
+    const stopVoiceRecording = () => {
+        if (mediaRecorderRef.current?.state === 'recording') {
+            mediaRecorderRef.current.stop();
+            setIsRecordingVoice(false);
+        }
     };
 
     const handleTypingChange = (value: string) => {
@@ -823,6 +868,9 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                                 {msg.type === 'video' && msg.mediaUrl && (
                                                                     <video src={msg.mediaUrl} controls className="rounded-xl mb-1.5 max-w-full max-h-48" />
                                                                 )}
+                                                                {msg.type === 'audio' && msg.mediaUrl && (
+                                                                    <audio src={msg.mediaUrl} controls preload="metadata" className="max-w-full mb-1.5" />
+                                                                )}
                                                                 {msg.type === 'document' && msg.mediaUrl && (
                                                                     <a href={msg.mediaUrl} target="_blank" rel="noopener noreferrer" download
                                                                         className={`flex items-center gap-2 mb-1.5 rounded-lg px-3 py-2 ${isMe ? 'bg-white/15 text-white' : 'bg-gray-50 text-indigo-700 border border-gray-200'}`}>
@@ -892,7 +940,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                 {att.type === 'image'
                                                     ? <img src={att.previewUrl} alt="preview" className="w-16 h-16 object-cover rounded-xl border border-gray-200 shadow-sm" />
                                                     : <div className="w-16 h-16 bg-gray-100 rounded-xl flex flex-col items-center justify-center border border-gray-200 text-[10px] text-gray-600 px-1 text-center">
-                                                        <span className="text-lg" aria-hidden="true">{att.type === 'video' ? '▶' : '📄'}</span>
+                                                        <span className="text-lg" aria-hidden="true">{att.type === 'video' ? '▶' : att.type === 'audio' ? '🎤' : '📄'}</span>
                                                         <span className="truncate w-full">{att.file.name}</span>
                                                       </div>
                                                 }
@@ -960,10 +1008,21 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                     </button>
 
                                     {/* Attach button — 44×44 touch target */}
-                                    <input type="file" ref={fileInputRef} className="hidden" multiple accept="image/*,video/mp4,video/webm,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" onChange={handleFileSelect} />
+                                    <input type="file" ref={fileInputRef} className="hidden" multiple accept="image/*,video/mp4,video/webm,audio/mpeg,audio/wav,audio/webm,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" onChange={handleFileSelect} />
                                     <button
                                         type="button"
-                                        onClick={() => fileInputRef.current?.click()}
+                                        onClick={isRecordingVoice ? stopVoiceRecording : startVoiceRecording}
+                                        disabled={isUploading}
+                                        className={`min-w-[40px] min-h-[40px] flex items-center justify-center transition-colors flex-shrink-0 rounded-xl disabled:opacity-50 ${isRecordingVoice ? 'text-red-600 bg-red-50' : 'text-gray-400 hover:text-indigo-500'}`}
+                                        aria-label={isRecordingVoice ? 'Stop voice recording' : 'Record voice message'}
+                                        title={isRecordingVoice ? 'Stop recording' : 'Record voice message'}
+                                        style={{ touchAction: 'manipulation' }}
+                                    >
+                                        {isRecordingVoice ? '■' : '🎤'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => fileInputRef.current?.click()
                                         disabled={isUploading}
                                         className="min-w-[40px] min-h-[40px] flex items-center justify-center text-gray-400 hover:text-indigo-500 transition-colors flex-shrink-0 rounded-xl disabled:opacity-50"
                                         aria-label="Attach file"
