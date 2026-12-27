@@ -177,6 +177,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const touchStartPositionRef = useRef<{ x: number; y: number } | null>(null);
     const [messages, setMessages]                 = useState<any[]>([]);
     const [inputText, setInputText]               = useState('');
+    const [replyingTo, setReplyingTo] = useState<any | null>(null);
     const [activeRoomDetails, setActiveRoomDetails] = useState<any>(roomDetails || null);
     const [loadingMessages, setLoadingMessages]   = useState(false);
     const [hasMoreMessages, setHasMoreMessages] = useState(false);
@@ -721,10 +722,14 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
             } catch (err: any) { toast.error(err?.message || 'Could not start chat'); return; }
         }
         if (!roomId) return;
-        const text = inputText.trim();
+        const typedText = inputText.trim();
+        const text = replyingTo
+            ? `↪ Reply to ${replyingTo.sender?.name || 'message'}: ${String(replyingTo.content || replyingTo.mediaUrl || 'Attachment').slice(0, 180)}\\n\\n${typedText}`
+            : typedText;
         const attachments = [...pendingAttachments];
         attachments.forEach(att => URL.revokeObjectURL(att.previewUrl));
         setInputText('');
+        setReplyingTo(null);
         setPendingAttachments([]);
         setShowEmojiPicker(false);
         setIsUploading(attachments.length > 0);
@@ -1211,6 +1216,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-gray-200 sm:hidden" />
                                             <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">Message options</p>
                                             <button type="button" onClick={() => { copyMessage(contextMessage); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Copy message</button>
+                                            <button type="button" onClick={() => { setReplyingTo(contextMessage); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Reply to message</button>
                                             <button type="button" onClick={() => { setMessageSelectionMode(true); setSelectedMessageIds([contextMessage.id]); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Select message</button>
                                             {contextMessage.senderId === effectiveUserId && contextMessage.type === 'text' && !contextMessage.is_deleted && (
                                                 <>
@@ -1229,6 +1235,15 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                 className="flex-shrink-0 relative z-20 bg-white/95 backdrop-blur-md border-t border-gray-200/80 shadow-[0_-4px_16px_rgba(15,23,42,0.04)]"
                                 style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
                             >
+                                {replyingTo && (
+                                    <div className="mx-3 mt-3 flex items-center gap-3 rounded-xl border-l-4 border-indigo-500 bg-indigo-50/80 px-3 py-2">
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-xs font-semibold text-indigo-700">Replying to {replyingTo.sender?.name || 'message'}</p>
+                                            <p className="truncate text-xs text-gray-600">{String(replyingTo.content || replyingTo.mediaUrl || 'Attachment')}</p>
+                                        </div>
+                                        <button type="button" onClick={() => setReplyingTo(null)} className="rounded-lg px-2 py-1 text-sm text-gray-500 hover:bg-white" aria-label="Cancel reply">✕</button>
+                                    </div>
+                                )}
                                 {/* Attachment previews */}
                                 {pendingAttachments.length > 0 && (
                                     <div className="flex gap-2 overflow-x-auto px-3 pt-3 pb-1 custom-scrollbar">
