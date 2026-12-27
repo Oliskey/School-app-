@@ -446,7 +446,9 @@ export class ChatService {
             skipDuplicates: true
         });
         ids.forEach(userId => SocketService.emitToUser(userId, 'user:chat_update', { action: 'new_room', roomId, roomName: room.name, isGroup: true }));
-        return prisma.chatParticipant.findMany({ where: { room_id: roomId }, include: { user: { select: CHAT_USER_SELECT } } });
+        const participants = await prisma.chatParticipant.findMany({ where: { room_id: roomId } });
+        const directory = await this.loadChatUserDirectory(participants.map(p => p.user_id), room.school_id);
+        return participants.map(participant => ({ ...participant, user: directory.get(participant.user_id) ?? null }));
     }
 
     async removeGroupMember(roomId: string, actorId: string, memberId: string) {
