@@ -170,6 +170,8 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const [savingGroupMembers, setSavingGroupMembers] = useState(false);
 
     const [messageSearchQuery, setMessageSearchQuery] = useState('');
+    const [contextMessage, setContextMessage] = useState<any | null>(null);
+    const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [messages, setMessages]                 = useState<any[]>([]);
     const [inputText, setInputText]               = useState('');
     const [activeRoomDetails, setActiveRoomDetails] = useState<any>(roomDetails || null);
@@ -611,6 +613,21 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         } catch (error: any) { toast.error(error?.message || 'Could not delete message.'); }
     };
 
+    const clearLongPressTimer = () => {
+        if (longPressTimerRef.current) {
+            clearTimeout(longPressTimerRef.current);
+            longPressTimerRef.current = null;
+        }
+    };
+
+    const startMessageLongPress = (message: any) => {
+        clearLongPressTimer();
+        longPressTimerRef.current = setTimeout(() => {
+            setContextMessage(message);
+            longPressTimerRef.current = null;
+        }, 500);
+    };
+
     const copyMessage = async (message: any) => {
         const value = String(message.content || message.mediaUrl || '').trim();
         if (!value) {
@@ -1044,7 +1061,16 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                             )}
 
                                                             {/* Bubble */}
-                                                            <div className={`chat-bubble-in px-3.5 py-2.5 shadow-sm text-sm leading-relaxed ${bubbleRadius} ${
+                                                            <div
+                                                                onContextMenu={event => { event.preventDefault(); clearLongPressTimer(); setContextMessage(msg); }}
+                                                                onTouchStart={() => startMessageLongPress(msg)}
+                                                                onTouchMove={clearLongPressTimer}
+                                                                onTouchEnd={clearLongPressTimer}
+                                                                onTouchCancel={clearLongPressTimer}
+                                                                onMouseLeave={clearLongPressTimer}
+                                                                style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'pan-y' }}
+                                                                aria-label="Hold message for actions"
+                                                                className={`chat-bubble-in px-3.5 py-2.5 shadow-sm text-sm leading-relaxed ${bubbleRadius} ${
                                                                 isMe
                                                                     ? `${theme.bubble} text-white`
                                                                     : 'bg-white text-gray-800 border border-gray-100/80'
@@ -1124,6 +1150,34 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                     </div>
                                 )}
                             </div>
+
+                            <AnimatePresence>
+                                {contextMessage && (
+                                    <motion.div
+                                        className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-slate-950/35 p-3"
+                                        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                                        onClick={() => setContextMessage(null)}
+                                    >
+                                        <motion.div
+                                            role="dialog" aria-modal="true" aria-label="Message actions"
+                                            className="w-full max-w-sm rounded-2xl bg-white p-3 shadow-2xl border border-gray-100"
+                                            initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }}
+                                            onClick={event => event.stopPropagation()}
+                                        >
+                                            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-gray-200 sm:hidden" />
+                                            <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">Message options</p>
+                                            <button type="button" onClick={() => { copyMessage(contextMessage); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Copy message</button>
+                                            {contextMessage.senderId === effectiveUserId && contextMessage.type === 'text' && !contextMessage.is_deleted && (
+                                                <>
+                                                    <button type="button" onClick={() => { editOwnMessage(contextMessage); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Edit message</button>
+                                                    <button type="button" onClick={() => { deleteOwnMessage(contextMessage); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-red-600 hover:bg-red-50">Delete for everyone</button>
+                                                </>
+                                            )}
+                                            <button type="button" onClick={() => setContextMessage(null)} className="mt-1 w-full rounded-xl bg-gray-100 px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-200">Cancel</button>
+                                        </motion.div>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
 
                             {/* The composer is a fixed flex footer; only the message list scrolls. */}
                             <div
