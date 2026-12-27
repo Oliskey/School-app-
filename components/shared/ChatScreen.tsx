@@ -163,6 +163,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const [loadingConversations, setLoadingConversations] = useState(true);
     const [searchQuery, setSearchQuery]                   = useState('');
     const [chatFilter, setChatFilter] = useState<'all' | 'unread' | 'groups'>('all');
+    const [chatMenuId, setChatMenuId] = useState<string | null>(null);
     const [showGroupManager, setShowGroupManager] = useState(false);
     const [groupDirectory, setGroupDirectory] = useState<any[]>([]);
     const [selectedGroupMemberIds, setSelectedGroupMemberIds] = useState<string[]>([]);
@@ -271,6 +272,9 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                             lastMessage: c.messages?.[0]?.content || 'No messages yet',
                             time: c.last_message_at ? formatDistanceToNow(new Date(c.last_message_at)) + ' ago' : '',
                             unreadCount: c.unread_count || 0,
+                            isPinned: Boolean(c.participants?.find((p: any) => p.user_id === effectiveUserId)?.is_pinned),
+                            archivedAt: c.participants?.find((p: any) => p.user_id === effectiveUserId)?.archived_at || null,
+                            mutedUntil: c.participants?.find((p: any) => p.user_id === effectiveUserId)?.muted_until || null,
                             isGroup: Boolean(c.is_group || c.type === 'group'),
                             avatar: other?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=random`,
                             role: other?.role
@@ -850,6 +854,22 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         finally { setIsUploading(false); }
     };
 
+    const updateChatPreference = async (conv: any, preference: { pinned?: boolean; archived?: boolean; mutedUntil?: string | null }) => {
+        try {
+            const result = await api.updateChatRoomPreferences(conv.id, preference);
+            setConversations(prev => prev.map(item => item.id === conv.id ? {
+                ...item,
+                isPinned: result.is_pinned ?? item.isPinned,
+                archivedAt: result.archived_at ?? (preference.archived === false ? null : item.archivedAt),
+                mutedUntil: result.muted_until ?? (preference.mutedUntil === null ? null : item.mutedUntil)
+            } : item));
+            setChatMenuId(null);
+            toast.success(preference.pinned !== undefined ? (preference.pinned ? 'Chat pinned.' : 'Chat unpinned.') : preference.archived !== undefined ? (preference.archived ? 'Chat archived.' : 'Chat restored.') : (preference.mutedUntil ? 'Chat muted.' : 'Chat unmuted.'));
+        } catch (error: any) {
+            toast.error(error?.message || 'Could not update chat.');
+        }
+    };
+
     const visibleMessages = messageSearchQuery.trim()
         ? messages.filter(message => String(message.content || '').toLowerCase().includes(messageSearchQuery.trim().toLowerCase()))
         : messages;
@@ -860,7 +880,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         const matchesFilter = chatFilter === 'all' ||
             (chatFilter === 'unread' && c.unreadCount > 0) ||
             (chatFilter === 'groups' && c.isGroup);
-        return matchesSearch && matchesFilter;
+        return matchesSearch && matchesFilter && !c.archivedAt;
     });
 
     const hasTarget    = !!activeConversationId || isPendingChat || !!forceChatPanel;
@@ -918,11 +938,11 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                             </div>
                         ) : (
                             filteredConversations.map(conv => (
+                                <div key={conv.id} className={`flex items-center border-b border-gray-50/80 last:border-0 ${activeConversationId === conv.id ? 'bg-white/70' : 'hover:bg-white/60'}`}>
                                 <button
-                                    key={conv.id}
                                     onClick={() => setActiveConversationId(conv.id)}
                                     style={{ touchAction: 'manipulation' }}
-                                    className={`w-full p-4 hover:bg-white/60 transition-all border-b border-gray-50/80 last:border-0 text-left ${activeConversationId === conv.id ? 'bg-white/70 shadow-sm' : ''}`}
+                                    className="flex min-w-0 flex-1 items-start gap-3 p-4 text-left"
                                 >
                                     <div className="flex items-start gap-3">
                                         <div className="relative flex-shrink-0">
@@ -942,6 +962,18 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                         </div>
                                     </div>
                                 </button>
+                                <div className="relative mr-2 flex-shrink-0">
+                                    <button type="button" aria-label={`Chat options for ${conv.name}`} onClick={() => setChatMenuId(chatMenuId === conv.id ? null : conv.id)} className="rounded-lg px-3 py-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700">•••</button>
+                                    {chatMenuId === conv.id && (
+                                        <div className="absolute right-0 top-10 z-40 w-44 rounded-xl border border-gray-100 bg-white p-1 shadow-xl">
+                                            <button type="button" onClick={() => updateChatPreference(conv, { pinned: !conv.isPinned })} className="w-full rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50">{conv.isPinned ? 'Unpin chat' : 'Pin chat'}</button>
+                                            <button type="button" onClick={() => updateChatPreference(conv, { archived: true })} className="w-full rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50">Archive chat</button>
+                                            <button type="button" onClick={() => updateChatPreference(conv, { mutedUntil: conv.mutedUntil ? null : new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString() })} className="w-full rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50">{conv.mutedUntil ? 'Unmute chat' : 'Mute for 8 hours'}</button>
+                                            <button type="button" onClick={() => { api.markChatRoomAsUnread(conv.id).then(() => { setChatMenuId(null); toast.success('Marked as unread.'); }).catch((error: any) => toast.error(error?.message || 'Could not mark unread.')); }} className="w-full rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50">Mark as unread</button>
+                                        </div>
+                                    )}
+                                </div>
+                                </div>
                             ))
                         )}
                     </div>
