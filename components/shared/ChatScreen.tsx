@@ -171,6 +171,8 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
 
     const [messageSearchQuery, setMessageSearchQuery] = useState('');
     const [contextMessage, setContextMessage] = useState<any | null>(null);
+    const [selectedMessageIds, setSelectedMessageIds] = useState<string[]>([]);
+    const [messageSelectionMode, setMessageSelectionMode] = useState(false);
     const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const touchStartPositionRef = useRef<{ x: number; y: number } | null>(null);
     const [messages, setMessages]                 = useState<any[]>([]);
@@ -640,6 +642,25 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         }
     };
 
+    const toggleMessageSelection = (message: any) => {
+        if (!message?.id) return;
+        setSelectedMessageIds(previous => previous.includes(message.id)
+            ? previous.filter(id => id !== message.id)
+            : [...previous, message.id]);
+    };
+
+    const copySelectedMessages = async () => {
+        const selected = messages.filter(message => selectedMessageIds.includes(message.id));
+        const text = selected.map(message => String(message.content || message.mediaUrl || '').trim()).filter(Boolean).join('\n');
+        if (!text) { toast.error('There is nothing to copy.'); return; }
+        try {
+            await navigator.clipboard.writeText(text);
+            toast.success(`${selected.length} messages copied`);
+            setSelectedMessageIds([]);
+            setMessageSelectionMode(false);
+        } catch { toast.error('Could not copy these messages on this device.'); }
+    };
+
     const copyMessage = async (message: any) => {
         const value = String(message.content || message.mediaUrl || '').trim();
         if (!value) {
@@ -982,6 +1003,16 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                 </div>
                             )}
 
+                            {messageSelectionMode && (
+                                <div className="flex items-center justify-between gap-3 px-4 py-2 border-b border-indigo-100 bg-indigo-50">
+                                    <span className="text-sm font-semibold text-indigo-800">{selectedMessageIds.length} selected</span>
+                                    <div className="flex items-center gap-2">
+                                        <button type="button" onClick={copySelectedMessages} disabled={!selectedMessageIds.length} className="px-3 py-2 rounded-lg bg-white text-indigo-700 text-xs font-semibold disabled:opacity-40">Copy selected</button>
+                                        <button type="button" onClick={() => { setSelectedMessageIds([]); setMessageSelectionMode(false); }} className="px-3 py-2 rounded-lg text-xs font-semibold text-gray-600">Cancel</button>
+                                    </div>
+                                </div>
+                            )}
+
                             {/* ── Messages scrollable area ───────────────────────────── */}
                             <div ref={messageScrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar px-4 pt-4 pb-2">
                                 {loadingMessages ? (
@@ -1074,6 +1105,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
 
                                                             {/* Bubble */}
                                                             <div
+                                                                onClick={() => { if (messageSelectionMode) toggleMessageSelection(msg); }}
                                                                 onContextMenu={event => { event.preventDefault(); clearLongPressTimer(); setContextMessage(msg); }}
                                                                 onTouchStart={event => startMessageLongPress(msg, event)}
                                                                 onTouchMove={moveMessageLongPress}
@@ -1082,7 +1114,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                                 onMouseLeave={clearLongPressTimer}
                                                                 style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'pan-y' }}
                                                                 aria-label="Hold message for actions"
-                                                                className={`chat-bubble-in px-3.5 py-2.5 shadow-sm text-sm leading-relaxed ${bubbleRadius} ${
+                                                                className={`chat-bubble-in px-3.5 py-2.5 shadow-sm text-sm leading-relaxed ${bubbleRadius} ${selectedMessageIds.includes(msg.id) ? 'ring-2 ring-indigo-400 ring-offset-2' : ''} ${
                                                                 isMe
                                                                     ? `${theme.bubble} text-white`
                                                                     : 'bg-white text-gray-800 border border-gray-100/80'
@@ -1179,6 +1211,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-gray-200 sm:hidden" />
                                             <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">Message options</p>
                                             <button type="button" onClick={() => { copyMessage(contextMessage); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Copy message</button>
+                                            <button type="button" onClick={() => { setMessageSelectionMode(true); setSelectedMessageIds([contextMessage.id]); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Select message</button>
                                             {contextMessage.senderId === effectiveUserId && contextMessage.type === 'text' && !contextMessage.is_deleted && (
                                                 <>
                                                     <button type="button" onClick={() => { editOwnMessage(contextMessage); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Edit message</button>
