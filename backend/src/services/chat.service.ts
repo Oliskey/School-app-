@@ -235,6 +235,27 @@ export class ChatService {
         return payload;
     }
 
+    async updateChatRoomPreferences(roomId: string, userId: string, input: { pinned?: boolean; archived?: boolean; mutedUntil?: Date | null }) {
+        const participant = await prisma.chatParticipant.findUnique({
+            where: { room_id_user_id: { room_id: roomId, user_id: userId } }
+        });
+        if (!participant) throw new Error('Conversation not found');
+        const data: any = {};
+        if (typeof input.pinned === 'boolean') data.is_pinned = input.pinned;
+        if (typeof input.archived === 'boolean') data.archived_at = input.archived ? new Date() : null;
+        if (input.mutedUntil !== undefined) data.muted_until = input.mutedUntil;
+        const updated = await prisma.chatParticipant.update({
+            where: { room_id_user_id: { room_id: roomId, user_id: userId } },
+            data
+        });
+        return {
+            roomId,
+            is_pinned: updated.is_pinned,
+            archived_at: updated.archived_at,
+            muted_until: updated.muted_until
+        };
+    }
+
     async markRoomAsUnread(roomId: string, userId: string) {
         await prisma.chatParticipant.updateMany({
             where: { room_id: roomId, user_id: userId },
