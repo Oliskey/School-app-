@@ -287,7 +287,8 @@ export const editChatMessage = async (req: AuthRequest, res: Response) => {
 export const deleteChatMessageForEveryone = async (req: AuthRequest, res: Response) => {
     try {
         const userId = req.user?.id;
-        const { roomId, messageId } = req.params;
+        const roomId = String(req.params.roomId || '');
+        const messageId = String(req.params.messageId || '');
         if (!userId) return res.status(401).json({ message: 'Unauthorized' });
         if (!(await isRoomParticipant(roomId, userId))) return res.status(403).json({ message: 'You are not a participant in this conversation' });
         const result = await chatService.deleteMessageForEveryone(roomId, messageId, userId);
