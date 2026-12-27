@@ -191,6 +191,22 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     // 1024px breakpoint — tablets stay in mobile single-column layout
     const [isMobileView, setIsMobileView] = useState(window.innerWidth < 1024);
     const messageScrollRef = useRef<HTMLDivElement>(null);
+
+    // Keep the newest messages in view when the composer receives focus.
+    // The delayed passes account for the mobile keyboard changing the viewport
+    // after the initial focus event.
+    const scrollToLatestMessage = useCallback((behavior: ScrollBehavior = 'smooth') => {
+        const scrollToBottom = () => {
+            const list = messageScrollRef.current;
+            if (list) list.scrollTo({ top: list.scrollHeight, behavior });
+        };
+        requestAnimationFrame(() => {
+            scrollToBottom();
+            requestAnimationFrame(scrollToBottom);
+        });
+        window.setTimeout(scrollToBottom, 250);
+        window.setTimeout(scrollToBottom, 450);
+    }, []);
     const preserveMessageScrollRef = useRef(false);
     const outgoingMessagesRef = useRef<Map<string, any>>(new Map());
     const optimisticMessageSequenceRef = useRef(0);
@@ -472,7 +488,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
             const optimisticMessage = { id: optimisticId, content: messageContent, senderId: effectiveUserId, createdAt: new Date().toISOString(), type, mediaUrl, sender, deliveryStatus: 'sending' };
             outgoingMessagesRef.current.set(optimisticId, optimisticMessage);
             setMessages(prev => [...prev, optimisticMessage]);
-            requestAnimationFrame(() => messageScrollRef.current?.scrollTo({ top: messageScrollRef.current.scrollHeight, behavior: 'smooth' }));
+            scrollToLatestMessage('smooth');
             try {
                 const saved: any = await api.sendMessage({ conversation_id: roomId, sender_id: effectiveUserId, content: messageContent, type, media_url: mediaUrl });
                 outgoingMessagesRef.current.delete(optimisticId);
@@ -864,6 +880,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                         placeholder={isPendingChat ? `Message ${pendingTargetName || ''}…` : 'Type a message…'}
                                         className="flex-1 bg-transparent border-none focus:ring-0 text-sm text-gray-800 placeholder-gray-400 outline-none py-2 min-w-0"
                                         style={{ minHeight: 40 }}
+                                        onFocus={() => scrollToLatestMessage('smooth')}
                                     />
 
                                     {/* Send button — smooth transition */}
