@@ -169,6 +169,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const [loadingGroupManager, setLoadingGroupManager] = useState(false);
     const [savingGroupMembers, setSavingGroupMembers] = useState(false);
 
+    const [messageSearchQuery, setMessageSearchQuery] = useState('');
     const [messages, setMessages]                 = useState<any[]>([]);
     const [inputText, setInputText]               = useState('');
     const [activeRoomDetails, setActiveRoomDetails] = useState<any>(roomDetails || null);
@@ -721,6 +722,10 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         finally { setIsUploading(false); }
     };
 
+    const visibleMessages = messageSearchQuery.trim()
+        ? messages.filter(message => String(message.content || '').toLowerCase().includes(messageSearchQuery.trim().toLowerCase()))
+        : messages;
+
     const filteredConversations = conversations.filter(c => {
         const matchesSearch = c.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
             c.lastMessage?.toLowerCase().includes(searchQuery.toLowerCase());
@@ -865,6 +870,25 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                 </div>
                             )}
 
+                            <div className="px-4 py-2 bg-white/80 border-b border-gray-100 flex items-center gap-2">
+                                <div className="relative flex-1">
+                                    <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                        <circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" />
+                                    </svg>
+                                    <input
+                                        type="search"
+                                        value={messageSearchQuery}
+                                        onChange={event => setMessageSearchQuery(event.target.value)}
+                                        placeholder="Search messages in this chat"
+                                        aria-label="Search messages in this chat"
+                                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-gray-50 border border-gray-200 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                                    />
+                                </div>
+                                {messageSearchQuery && (
+                                    <button type="button" onClick={() => setMessageSearchQuery('')} className="px-3 py-2 text-xs font-semibold text-gray-500 hover:text-gray-800">Clear</button>
+                                )}
+                            </div>
+
                             {showGroupManager && (
                                 <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-3" role="dialog" aria-modal="true" aria-label="Manage group members">
                                     <div className="w-full max-w-md max-h-[85%] overflow-hidden rounded-2xl bg-white shadow-2xl flex flex-col">
@@ -941,14 +965,14 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                 </button>
                                             </div>
                                         )}
-                                        {messages.map((msg, idx) => {
+                                        {visibleMessages.map((msg, idx) => {
                                             const isMe       = msg.senderId === effectiveUserId;
-                                            const first      = isFirstInGroup(messages, idx);
-                                            const last       = isLastInGroup(messages, idx);
+                                            const first      = isFirstInGroup(visibleMessages, idx);
+                                            const last       = isLastInGroup(visibleMessages, idx);
                                             const msgDate    = new Date(msg.createdAt);
 
                                             // Date separator
-                                            const prevDate   = idx > 0 ? new Date(messages[idx - 1].createdAt) : null;
+                                            const prevDate   = idx > 0 ? new Date(visibleMessages[idx - 1].createdAt) : null;
                                             const showDate   = !prevDate || !isSameDay(prevDate, msgDate);
 
                                             // Bubble shape: rounded corners, "tail" only on last in group
