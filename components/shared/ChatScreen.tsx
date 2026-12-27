@@ -424,13 +424,24 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
 
         socket.on('chat:message', handleNewMessage);
         socket.on('chat:message_updated', handleMessageUpdated);
+        const handleReactionsUpdated = ({ id, reactions }: { id: string; reactions: any[] }) => {
+            setMessages(prev => prev.map(message => message.id === id ? { ...message, reactions: reactions || [] } : message));
+        };
+        const handlePinUpdated = (payload: any) => {
+            setMessages(prev => prev.map(message => message.id === payload.id ? { ...message, is_pinned: payload.is_pinned, pinned_by: payload.pinned_by, pinned_at: payload.pinned_at } : message));
+        };
+
         socket.on('chat:message_deleted', handleMessageDeleted);
+        socket.on('chat:message_reactions_updated', handleReactionsUpdated);
+        socket.on('chat:message_pin_updated', handlePinUpdated);
         socket.on('user:typing', handleTyping);
         return () => {
             socket.emit('leave-chat-room', activeConversationId);
             socket.off('chat:message', handleNewMessage);
             socket.off('chat:message_updated', handleMessageUpdated);
             socket.off('chat:message_deleted', handleMessageDeleted);
+            socket.off('chat:message_reactions_updated', handleReactionsUpdated);
+            socket.off('chat:message_pin_updated', handlePinUpdated);
             socket.off('user:typing', handleTyping);
         };
     }, [socket, activeConversationId, effectiveUserId]);
@@ -650,6 +661,29 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
             toast.success('Message forwarded.');
         } catch (error: any) {
             toast.error(error?.message || 'Could not forward this message.');
+        }
+    };
+
+    const toggleMessageReaction = async (message: any, emoji: string) => {
+        if (!activeConversationId || !message?.id || String(message.id).startsWith('optimistic-')) return;
+        try {
+            const result = await api.toggleChatMessageReaction(activeConversationId, message.id, emoji);
+            setMessages(prev => prev.map(item => item.id === message.id ? { ...item, reactions: result.reactions || [] } : item));
+        } catch (error: any) {
+            toast.error(error?.message || 'Could not add reaction.');
+        }
+    };
+
+    const toggleMessagePin = async (message: any) => {
+        if (!activeConversationId || !message?.id || String(message.id).startsWith('optimistic-')) return;
+        const nextPinned = !(message.is_pinned || message.isPinned);
+        try {
+            const result = await api.setChatMessagePinned(activeConversationId, message.id, nextPinned);
+            setMessages(prev => prev.map(item => item.id === message.id ? { ...item, is_pinned: result.is_pinned, pinned_by: result.pinned_by, pinned_at: result.pinned_at } : item));
+            setContextMessage(null);
+            toast.success(nextPinned ? 'Message pinned.' : 'Message unpinned.');
+        } catch (error: any) {
+            toast.error(error?.message || 'Could not update pinned message.');
         }
     };
 
@@ -1092,6 +1126,8 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                             const first      = isFirstInGroup(visibleMessages, idx);
                                             const last       = isLastInGroup(visibleMessages, idx);
                                             const msgDate    = new Date(msg.createdAt);
+                                            const msgReactions: Array<{ userId: string; emoji: string }> = Array.isArray(msg.reactions) ? msg.reactions : [];
+                                            const reactionCounts = msgReactions.reduce((acc: Record<string, number>, reaction) => { acc[reaction.emoji] = (acc[reaction.emoji] || 0) + 1; return acc; }, {});
 
                                             // Date separator
                                             const prevDate   = idx > 0 ? new Date(visibleMessages[idx - 1].createdAt) : null;
@@ -1184,6 +1220,14 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                                 {msg.content && msg.type !== 'document' && <span>{msg.content}</span>}
                                                             </div>
 
+                                                            {(msg.is_pinned || msg.isPinned) && <span className="mt-1 px-1 text-[10px] font-semibold text-indigo-600">📌 Pinned message</span>}
+                                                            {Object.keys(reactionCounts).length > 0 && (
+                                                                <div className="mt-1 flex flex-wrap gap-1">
+                                                                    {Object.entries(reactionCounts).map(([emoji, count]) => (
+                                                                        <button key={emoji} type="button" onClick={() => toggleMessageReaction(msg, emoji)} className={`rounded-full border px-2 py-0.5 text-xs ${msgReactions.some(reaction => reaction.userId === effectiveUserId && reaction.emoji === emoji) ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-gray-200 bg-white text-gray-600'}`} aria-label={`${emoji} reaction, ${count} total`}>{emoji} {count}</button>
+                                                                    ))}
+                                                                </div>
+                                                            )}
                                                             {isMe && msg.type === 'text' && !msg.is_deleted && (
                                                                 <>
                                                                     <button type="button" onClick={() => editOwnMessage(msg)} className="mt-0.5 px-1 text-[10px] font-medium text-gray-400 hover:text-indigo-600">Edit</button>
@@ -1254,6 +1298,10 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                             <button type="button" onClick={() => { copyMessage(contextMessage); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Copy message</button>
                                             <button type="button" onClick={() => { setReplyingTo(contextMessage); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Reply to message</button>
                                             <button type="button" onClick={() => openForwardPicker(contextMessage)} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Forward message</button>
+                                            <div className="flex items-center justify-around rounded-xl bg-gray-50 px-2 py-2">
+                                                {['👍', '❤️', '😂', '😮', '😢', '🙏', '👏', '🎉'].map(emoji => <button key={emoji} type="button" onClick={() => { toggleMessageReaction(contextMessage, emoji); setContextMessage(null); }} className="rounded-lg p-1.5 text-xl hover:bg-white" aria-label={`React ${emoji}`}>{emoji}</button>)}
+                                            </div>
+                                            <button type="button" onClick={() => toggleMessagePin(contextMessage)} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">{contextMessage.is_pinned || contextMessage.isPinned ? 'Unpin message' : 'Pin message'}</button>
                                             <button type="button" onClick={() => { setInfoMessage(contextMessage); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Message information</button>
                                             <button type="button" onClick={() => { setMessageSelectionMode(true); setSelectedMessageIds([contextMessage.id]); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Select message</button>
                                             {contextMessage.senderId === effectiveUserId && contextMessage.type === 'text' && !contextMessage.is_deleted && (
