@@ -85,11 +85,15 @@ if (IS_PRODUCTION) {
     if (!process.env.GOOGLE_CLIENT_ID && !process.env.VITE_GOOGLE_CLIENT_ID) {
         console.warn('[EnvConfig] GOOGLE_CLIENT_ID is not set; using the default public client ID shared with the frontend.');
     }
-    // Without these, EmailService falls back to Ethereal — a public throwaway
-    // mailbox — so verification codes, password resets and invitations never
-    // reach the user. Fail at boot rather than at the first signup.
-    if (!process.env.SMTP_USER) missing.push('SMTP_USER');
-    if (!process.env.SMTP_PASS) missing.push('SMTP_PASS');
+    // Preview deployments are for UI and workflow testing. They may use the
+    // EmailService's non-production fallback and must not be blocked from
+    // starting just because live SMTP credentials are not configured.
+    // Keep strict SMTP checks for real production deployments.
+    const IS_VERCEL_PREVIEW = process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'preview';
+    if (!IS_VERCEL_PREVIEW) {
+        if (!process.env.SMTP_USER) missing.push('SMTP_USER');
+        if (!process.env.SMTP_PASS) missing.push('SMTP_PASS');
+    }
     // Prisma reads DIRECT_URL for migrations; unset, `migrate deploy` silently
     // runs through the pooled connection, which cannot execute DDL reliably.
     if (!process.env.DIRECT_URL) missing.push('DIRECT_URL');
