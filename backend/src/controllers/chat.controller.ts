@@ -83,6 +83,32 @@ export const markRoomAsRead = async (req: AuthRequest, res: Response) => {
     }
 };
 
+export const updateChatRoomPreferences = async (req: AuthRequest, res: Response) => {
+    try {
+        const roomId = String(req.params.roomId || '');
+        const userId = req.user?.id;
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!(await isRoomParticipant(roomId, userId))) {
+            return res.status(403).json({ message: 'You are not a participant in this conversation' });
+        }
+        const body = req.body || {};
+        const input: { pinned?: boolean; archived?: boolean; mutedUntil?: Date | null } = {};
+        if (typeof body.pinned === 'boolean') input.pinned = body.pinned;
+        if (typeof body.archived === 'boolean') input.archived = body.archived;
+        if (body.mutedUntil === null) input.mutedUntil = null;
+        else if (typeof body.mutedUntil === 'string') {
+            const date = new Date(body.mutedUntil);
+            if (Number.isNaN(date.getTime())) return res.status(400).json({ message: 'Invalid mute expiry time' });
+            input.mutedUntil = date;
+        }
+        if (!Object.keys(input).length) return res.status(400).json({ message: 'No valid chat preference was provided' });
+        const result = await chatService.updateChatRoomPreferences(roomId, userId, input);
+        res.json(result);
+    } catch (error: any) {
+        sendError(res, error, 'chat.controller.ts');
+    }
+};
+
 export const markRoomAsUnread = async (req: AuthRequest, res: Response) => {
     try {
         const roomId = String(req.params.roomId || '');
