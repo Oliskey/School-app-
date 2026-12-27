@@ -163,6 +163,11 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const [loadingConversations, setLoadingConversations] = useState(true);
     const [searchQuery, setSearchQuery]                   = useState('');
     const [chatFilter, setChatFilter] = useState<'all' | 'unread' | 'groups'>('all');
+    const [showGroupManager, setShowGroupManager] = useState(false);
+    const [groupDirectory, setGroupDirectory] = useState<any[]>([]);
+    const [selectedGroupMemberIds, setSelectedGroupMemberIds] = useState<string[]>([]);
+    const [loadingGroupManager, setLoadingGroupManager] = useState(false);
+    const [savingGroupMembers, setSavingGroupMembers] = useState(false);
 
     const [messages, setMessages]                 = useState<any[]>([]);
     const [inputText, setInputText]               = useState('');
@@ -504,6 +509,56 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         }
     };
 
+    const openGroupManager = async () => {
+        if (!activeConversationId) return;
+        setLoadingGroupManager(true);
+        setShowGroupManager(true);
+        try {
+            const [rooms, directory] = await Promise.all([
+                api.getChatRooms(),
+                api.get('/chat/contacts/role')
+            ]);
+            const room = (rooms || []).find((item: any) => item.id === activeConversationId);
+            if (room) setActiveRoomDetails((prev: any) => ({ ...prev, ...room }));
+            const people = Object.values(directory || {}).flatMap((value: any) => Array.isArray(value) ? value : []);
+            const existing = new Set((room?.participants || activeRoomDetails?.participants || []).map((p: any) => p.user_id || p.userId));
+            setGroupDirectory(people.filter((person: any) => person?.userId && !existing.has(person.userId)));
+        } catch (error: any) {
+            toast.error(error?.message || 'Could not load group members.');
+        } finally {
+            setLoadingGroupManager(false);
+        }
+    };
+
+    const addSelectedGroupMembers = async () => {
+        if (!activeConversationId || !selectedGroupMemberIds.length) return;
+        setSavingGroupMembers(true);
+        try {
+            await api.addGroupMembers(activeConversationId, selectedGroupMemberIds);
+            toast.success('Members added to the group.');
+            setSelectedGroupMemberIds([]);
+            await openGroupManager();
+        } catch (error: any) {
+            toast.error(error?.message || 'Could not add members.');
+        } finally {
+            setSavingGroupMembers(false);
+        }
+    };
+
+    const removeGroupMemberFromRoom = async (memberId: string) => {
+        if (!activeConversationId || !window.confirm('Remove this member from the group?')) return;
+        try {
+            await api.removeGroupMember(activeConversationId, memberId);
+            setActiveRoomDetails((prev: any) => ({
+                ...prev,
+                participants: (prev?.participants || []).filter((p: any) => (p.user_id || p.userId) !== memberId)
+            }));
+            toast.success('Member removed.');
+        } catch (error: any) {
+            toast.error(error?.message || 'Could not remove this member.');
+        }
+    };
+
     const handleTypingChange = (value: string) => {
         setInputText(value);
         if (!socket || !activeConversationId) return;
@@ -756,11 +811,62 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                     ? (pendingTargetName || 'New Chat')
                                                     : (activeRoomDetails?.displayName || activeRoomDetails?.name || 'Chat')}
                                             </h3>
+                                            {(activeRoomDetails?.is_group || activeRoomDetails?.isGroup || activeRoomDetails?.type === 'group') && (
+                                                <button type="button" onClick={openGroupManager} className="ml-2 px-3 py-2 rounded-xl text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100">Members</button>
+                                            )}
                                             {typingUsers.length > 0 ? (
                                                 <p className="text-xs text-green-500 font-medium">typing…</p>
                                             ) : isPendingChat ? (
                                                 <p className="text-xs text-gray-400">Send a message to start chatting</p>
                                             ) : null}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {showGroupManager && (
+                                <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-3" role="dialog" aria-modal="true" aria-label="Manage group members">
+                                    <div className="w-full max-w-md max-h-[85%] overflow-hidden rounded-2xl bg-white shadow-2xl flex flex-col">
+                                        <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+                                            <div>
+                                                <h3 className="font-semibold text-gray-900">Group members</h3>
+                                                <p className="text-xs text-gray-500">Add people or remove existing members</p>
+                                            </div>
+                                            <button type="button" onClick={() => setShowGroupManager(false)} className="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500" aria-label="Close">✕</button>
+                                        </div>
+                                        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                                            {loadingGroupManager ? <p className="text-sm text-gray-500">Loading members…</p> : (
+                                                <>
+                                                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Current members</p>
+                                                    {(activeRoomDetails?.participants || []).map((participant: any) => {
+                                                        const person = participant.user || {};
+                                                        const memberId = participant.user_id || participant.userId;
+                                                        const isCreator = memberId === activeRoomDetails?.creator_id;
+                                                        return (
+                                                            <div key={memberId} className="flex items-center justify-between gap-3 py-1">
+                                                                <div className="min-w-0">
+                                                                    <p className="text-sm font-medium text-gray-800 truncate">{person.full_name || person.name || 'Group member'}</p>
+                                                                    <p className="text-xs text-gray-400">{participant.role || 'member'}{isCreator ? ' · Creator' : ''}</p>
+                                                                </div>
+                                                                {!isCreator && <button type="button" onClick={() => removeGroupMemberFromRoom(memberId)} className="text-xs font-semibold text-red-600 px-2 py-1 rounded-lg hover:bg-red-50">Remove</button>}
+                                                            </div>
+                                                        );
+                                                    })}
+                                                    <div className="border-t border-gray-100 pt-3">
+                                                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Add members</p>
+                                                        {groupDirectory.length ? groupDirectory.map((person: any) => (
+                                                            <label key={person.userId} className="flex items-center gap-3 py-2 text-sm text-gray-700">
+                                                                <input type="checkbox" checked={selectedGroupMemberIds.includes(person.userId)} onChange={event => setSelectedGroupMemberIds(prev => event.target.checked ? [...prev, person.userId] : prev.filter(id => id !== person.userId))} />
+                                                                <span className="min-w-0 truncate">{person.name || person.fullName || 'School member'} <span className="text-xs text-gray-400">· {person.role || 'Member'}</span></span>
+                                                            </label>
+                                                        )) : <p className="text-xs text-gray-400">No additional contacts are available.</p>}
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                        <div className="border-t border-gray-100 p-3 flex justify-end gap-2">
+                                            <button type="button" onClick={() => setShowGroupManager(false)} className="px-4 py-2 rounded-xl text-sm text-gray-600 hover:bg-gray-100">Close</button>
+                                            <button type="button" onClick={addSelectedGroupMembers} disabled={savingGroupMembers || !selectedGroupMemberIds.length} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold disabled:opacity-50">{savingGroupMembers ? 'Adding…' : 'Add selected'}</button>
                                         </div>
                                     </div>
                                 </div>
