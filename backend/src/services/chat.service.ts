@@ -189,6 +189,52 @@ export class ChatService {
         return updated;
     }
 
+    async toggleMessageReaction(roomId: string, messageId: string, userId: string, emoji: string) {
+        const allowed = ['👍', '❤️', '😂', '😮', '😢', '🙏', '👏', '🎉'];
+        if (!allowed.includes(emoji)) throw new Error('This reaction is not supported');
+
+        const updated = await prisma.$transaction(async (tx) => {
+            const rows = await tx.$queryRaw<Array<{ reactions: unknown }>>`
+                SELECT reactions FROM "ChatMessage"
+                WHERE id = ${messageId} AND room_id = ${roomId} AND is_deleted = false
+                FOR UPDATE
+            `;
+            if (!rows.length) throw new Error('Message not found');
+            const raw = rows[0].reactions;
+            const current = Array.isArray(raw) ? raw as Array<{ userId: string; emoji: string }> : [];
+            const alreadyReacted = current.some(item => item.userId === userId && item.emoji === emoji);
+            const next = alreadyReacted
+                ? current.filter(item => !(item.userId === userId && item.emoji === emoji))
+                : [...current.filter(item => !(item.userId === userId && item.emoji === emoji)), { userId, emoji }];
+            await tx.$executeRaw`
+                UPDATE "ChatMessage" SET reactions = ${JSON.stringify(next)}::jsonb
+                WHERE id = ${messageId} AND room_id = ${roomId}
+            `;
+            return next;
+        });
+        SocketService.emitToRoom(roomId, 'chat:message_reactions_updated', { id: messageId, room_id: roomId, reactions: updated });
+        return { messageId, reactions: updated };
+    }
+
+    async setMessagePinned(roomId: string, messageId: string, userId: string, pinned: boolean) {
+        const message = await prisma.chatMessage.findFirst({
+            where: { id: messageId, room_id: roomId, is_deleted: false },
+            select: { id: true }
+        });
+        if (!message) throw new Error('Message not found');
+        const updated = await prisma.chatMessage.update({
+            where: { id: messageId },
+            data: {
+                is_pinned: pinned,
+                pinned_by: pinned ? userId : null,
+                pinned_at: pinned ? new Date() : null
+            }
+        });
+        const payload = { id: messageId, room_id: roomId, is_pinned: updated.is_pinned, pinned_by: updated.pinned_by, pinned_at: updated.pinned_at };
+        SocketService.emitToRoom(roomId, 'chat:message_pin_updated', payload);
+        return payload;
+    }
+
     async markRoomAsUnread(roomId: string, userId: string) {
         await prisma.chatParticipant.updateMany({
             where: { room_id: roomId, user_id: userId },
