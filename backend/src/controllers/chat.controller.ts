@@ -73,6 +73,9 @@ export const markRoomAsRead = async (req: AuthRequest, res: Response) => {
         const { roomId } = req.params;
         const userId = req.user?.id;
         if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!(await isRoomParticipant(roomId as string, userId))) {
+            return res.status(403).json({ message: 'You are not a participant in this conversation' });
+        }
         await chatService.markRoomAsRead(roomId as string, userId);
         res.json({ success: true });
     } catch (error: any) {
