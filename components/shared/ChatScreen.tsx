@@ -766,7 +766,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                             {/* The composer is a fixed flex footer; only the message list scrolls. */}
                             <div
                                 className="flex-shrink-0 relative z-20 bg-white/95 backdrop-blur-md border-t border-gray-200/80 shadow-[0_-4px_16px_rgba(15,23,42,0.04)]"
-                                style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 0.25rem)' }}
+                                style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
                             >
                                 {/* Attachment previews */}
                                 {pendingAttachments.length > 0 && (
@@ -827,7 +827,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                 {/* Input form */}
                                 <form
                                     onSubmit={handleSendMessage}
-                                    className="flex items-center gap-1.5 mx-3 my-3 bg-gray-50/80 border border-gray-200/60 rounded-2xl px-2 py-1.5 focus-within:ring-2 focus-within:ring-indigo-100/80 focus-within:border-indigo-200 transition-all"
+                                    className="flex items-center gap-1.5 mx-3 mt-2 mb-0 bg-gray-50/80 border border-gray-200/60 rounded-2xl px-2 py-1.5 focus-within:ring-2 focus-within:ring-indigo-100/80 focus-within:border-indigo-200 transition-all"
                                 >
                                     {/* Emoji button — 44×44 touch target */}
                                     <button
