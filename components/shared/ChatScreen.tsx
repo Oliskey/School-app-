@@ -1036,7 +1036,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                             )}
                                                             <button
                                                                 type="button"
-                                                                onClick={() => copyMessage(msg)
+                                                                onClick={() => copyMessage(msg)}
                                                                 className="mt-0.5 px-1 text-[10px] font-medium text-gray-400 hover:text-indigo-600 active:text-indigo-700"
                                                                 aria-label="Copy message"
                                                             >
