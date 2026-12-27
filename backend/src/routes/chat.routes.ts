@@ -10,7 +10,9 @@ import {
     getOrCreateDirectChat,
     createGroupChat,
     addGroupMembers,
-    removeGroupMember
+    removeGroupMember,
+    editChatMessage,
+    deleteChatMessageForEveryone
 } from '../controllers/chat.controller';
 import { authenticate } from '../middleware/auth.middleware';
 
@@ -22,6 +24,8 @@ router.get('/', getChatRooms);
 router.get('/rooms', getChatRooms);
 router.get('/rooms/:roomId/messages', getChatMessages);
 router.post('/rooms/:roomId/messages', sendMessage);
+router.patch('/rooms/:roomId/messages/:messageId', editChatMessage);
+router.delete('/rooms/:roomId/messages/:messageId', deleteChatMessageForEveryone);
 router.post('/rooms/:roomId/read', markRoomAsRead);
 router.post('/rooms/group', createGroupChat);
 router.post('/rooms/:roomId/members', addGroupMembers);
