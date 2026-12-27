@@ -426,6 +426,41 @@ export class ChatService {
         return room;
     }
 
+    async addGroupMembers(roomId: string, actorId: string, memberIds: string[]) {
+        const room = await prisma.chatRoom.findFirst({ where: { id: roomId, is_group: true } });
+        if (!room) throw new Error('Group not found');
+        const actor = await prisma.chatParticipant.findUnique({ where: { room_id_user_id: { room_id: roomId, user_id: actorId } } });
+        if (!actor || actor.role !== 'admin') throw new Error('Only group admins can add members');
+        const ids = [...new Set(memberIds)].filter(id => id && id !== actorId);
+        if (!ids.length) throw new Error('Choose at least one member');
+        if (ids.length > 100) throw new Error('You can add up to 100 members at a time');
+        const users = await prisma.user.findMany({ where: { id: { in: ids }, school_id: room.school_id }, select: { id: true, branch_id: true, role: true } });
+        if (users.length !== ids.length) throw new Error('One or more users are not available in this school');
+        const roomBranch = room.branch_id;
+        if (roomBranch) {
+            const blocked = users.some(user => user.branch_id && user.branch_id !== roomBranch && !['ADMIN','PROPRIETOR','SUPER_ADMIN','PARENT'].includes(String(user.role).toUpperCase()));
+            if (blocked) throw new Error('You can only add members from this group’s branch');
+        }
+        await prisma.chatParticipant.createMany({
+            data: ids.map(user_id => ({ room_id: roomId, user_id, role: 'member', school_id: room.school_id, branch_id: room.branch_id })),
+            skipDuplicates: true
+        });
+        ids.forEach(userId => SocketService.emitToUser(userId, 'user:chat_update', { action: 'new_room', roomId, roomName: room.name, isGroup: true }));
+        return prisma.chatParticipant.findMany({ where: { room_id: roomId }, include: { user: { select: CHAT_USER_SELECT } } });
+    }
+
+    async removeGroupMember(roomId: string, actorId: string, memberId: string) {
+        const room = await prisma.chatRoom.findFirst({ where: { id: roomId, is_group: true } });
+        if (!room) throw new Error('Group not found');
+        const actor = await prisma.chatParticipant.findUnique({ where: { room_id_user_id: { room_id: roomId, user_id: actorId } } });
+        if (!actor || actor.role !== 'admin') throw new Error('Only group admins can remove members');
+        if (memberId === room.creator_id) throw new Error('The group creator cannot be removed');
+        const result = await prisma.chatParticipant.deleteMany({ where: { room_id: roomId, user_id: memberId } });
+        if (!result.count) throw new Error('Member not found in this group');
+        SocketService.emitToUser(memberId, 'user:chat_update', { action: 'room_removed', roomId });
+        return { success: true };
+    }
+
     private formatContact(user: any, roleLabel: string) {
         if (!user) return null;
         const displayName = user.student_profile?.display_name || user.full_name || 'Unknown';
