@@ -167,6 +167,12 @@ export class SocketService {
         socket.to(`chat:room:${roomId}`).emit('user:typing', { userId: authedUser.id, isTyping });
       });
 
+      // Only members who have joined this room can announce recording status.
+      socket.on('recording', ({ roomId, isRecording }: { roomId: string; isRecording: boolean }) => {
+        if (!roomId || !socket.rooms.has(`chat:room:${roomId}`)) return;
+        socket.to(`chat:room:${roomId}`).emit('user:recording', { roomId, userId: authedUser.id, isRecording: Boolean(isRecording) });
+      });
+
       // User identity binding — lets backend target a specific user's socket.
       // Always the socket's own verified id, never a client-supplied one.
       socket.on('register-user', () => {
