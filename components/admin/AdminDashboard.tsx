@@ -707,7 +707,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout, setIsHomePage
             hidePadding={hidePadding}
             stickyFooterLayout={stickyFooterLayout}
             hideBottomNav={hideBottomNav}
-        >
+        
+      hideDemoBanner={view === 'chat'}>
             {/* Database Connection Error */}
             {dbStatus === 'error' && <div className="bg-red-600 text-white text-xs py-1 px-4 mb-4 rounded-lg text-center font-medium">Database Connection Error</div>}
 
