@@ -206,6 +206,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const [recordingUserIds, setRecordingUserIds] = useState<string[]>([]);
     const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
     useEffect(() => {
+        setRecordingUserIds([]);
         if (!socket) return;
         const applyRecording = ({ roomId, userId, isRecording }: { roomId: string; userId: string; isRecording: boolean }) => {
             if (roomId !== activeConversationId || userId === effectiveUserId) return;
@@ -1051,6 +1052,13 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                 alt="Chat"
                                                 className="w-9 h-9 rounded-full object-cover ring-2 ring-white shadow-sm"
                                             />
+                                            {!isPendingChat && !(activeRoomDetails?.is_group || activeRoomDetails?.isGroup || activeRoomDetails?.type === 'group') && (() => {
+                                                const otherParticipant = activeRoomDetails?.participants?.find((participant: any) => (participant.user_id || participant.userId) !== effectiveUserId);
+                                                const otherUserId = otherParticipant?.user_id || otherParticipant?.userId;
+                                                return otherUserId && onlineUserIds.includes(otherUserId)
+                                                    ? <span className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white" aria-label="Online" />
+                                                    : null;
+                                            })()}
                                         </div>
                                         <div>
                                             <h3 className="font-bold text-gray-800 text-sm leading-tight">
