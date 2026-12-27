@@ -203,6 +203,23 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [resolvedId]);
     const [typingUsers, setTypingUsers]           = useState<string[]>([]);
+    const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
+    useEffect(() => {
+        if (!socket) return;
+        const applySnapshot = ({ userIds }: { userIds: string[] }) => setOnlineUserIds(userIds || []);
+        const applyPresence = ({ userId, isOnline }: { userId: string; isOnline: boolean }) => {
+            setOnlineUserIds(previous => isOnline
+                ? (previous.includes(userId) ? previous : [...previous, userId])
+                : previous.filter(id => id !== userId));
+        };
+        socket.on('user:presence_snapshot', applySnapshot);
+        socket.on('user:presence', applyPresence);
+        socket.emit('get-online-users');
+        return () => {
+            socket.off('user:presence_snapshot', applySnapshot);
+            socket.off('user:presence', applyPresence);
+        };
+    }, [socket]);
     const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // 1024px breakpoint — tablets stay in mobile single-column layout
@@ -1028,6 +1045,13 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                     ? (pendingTargetName || 'New Chat')
                                                     : (activeRoomDetails?.displayName || activeRoomDetails?.name || 'Chat')}
                                             </h3>
+                                            {!(activeRoomDetails?.is_group || activeRoomDetails?.isGroup || activeRoomDetails?.type === 'group') && (() => {
+                                                const otherParticipant = activeRoomDetails?.participants?.find((participant: any) => (participant.user_id || participant.userId) !== effectiveUserId);
+                                                const otherUserId = otherParticipant?.user_id || otherParticipant?.userId;
+                                                return otherUserId && onlineUserIds.includes(otherUserId)
+                                                    ? <p className="text-[11px] font-medium text-emerald-600">Online</p>
+                                                    : null;
+                                            })()}
                                             {(activeRoomDetails?.is_group || activeRoomDetails?.isGroup || activeRoomDetails?.type === 'group') && (
                                                 <button type="button" onClick={openGroupManager} className="ml-2 px-3 py-2 rounded-xl text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100">Members</button>
                                             )}
