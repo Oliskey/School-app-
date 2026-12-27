@@ -1128,7 +1128,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                     </button>
                                     <button
                                         type="button"
-                                        onClick={() => fileInputRef.current?.click()
+                                        onClick={() => fileInputRef.current?.click()}
                                         disabled={isUploading}
                                         className="min-w-[40px] min-h-[40px] flex items-center justify-center text-gray-400 hover:text-indigo-500 transition-colors flex-shrink-0 rounded-xl disabled:opacity-50"
                                         aria-label="Attach file"
