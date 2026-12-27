@@ -220,3 +220,33 @@ export const createGroupChat = async (req: AuthRequest, res: Response) => {
         sendError(res, error, 'chat.controller.ts');
     }
 };
+ 
+export const addGroupMembers = async (req: AuthRequest, res: Response) => {
+    try {
+        const actorId = req.user?.id;
+        const { roomId } = req.params;
+        const { memberIds } = req.body;
+        if (!actorId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!Array.isArray(memberIds) || !memberIds.length) return res.status(400).json({ message: 'memberIds is required' });
+        const branchCheck = await assertSameBranch(req, memberIds);
+        if (!branchCheck.ok) return res.status(403).json({ message: branchCheck.message });
+        const members = await chatService.addGroupMembers(roomId, actorId, memberIds);
+        res.json({ success: true, members });
+    } catch (error: any) {
+        const status = /Only group admins/.test(error?.message) ? 403 : /not available|branch/.test(error?.message) ? 403 : /not found/.test(error?.message) ? 404 : 400;
+        res.status(status).json({ message: error?.message || 'Could not add group members' });
+    }
+};
+
+export const removeGroupMember = async (req: AuthRequest, res: Response) => {
+    try {
+        const actorId = req.user?.id;
+        const { roomId, memberId } = req.params;
+        if (!actorId) return res.status(401).json({ message: 'Unauthorized' });
+        const result = await chatService.removeGroupMember(roomId, actorId, memberId);
+        res.json(result);
+    } catch (error: any) {
+        const status = /Only group admins/.test(error?.message) ? 403 : /not found/.test(error?.message) ? 404 : 400;
+        res.status(status).json({ message: error?.message || 'Could not remove group member' });
+    }
+};
