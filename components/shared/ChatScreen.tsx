@@ -860,6 +860,22 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                             {(activeRoomDetails?.is_group || activeRoomDetails?.isGroup || activeRoomDetails?.type === 'group') && (
                                                 <button type="button" onClick={openGroupManager} className="ml-2 px-3 py-2 rounded-xl text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100">Members</button>
                                             )}
+                                            {!isPendingChat && activeConversationId && (
+                                                <button
+                                                    type="button"
+                                                    onClick={async () => {
+                                                        try {
+                                                            await api.markRoomAsUnread(activeConversationId);
+                                                            toast.success('Conversation marked as unread');
+                                                        } catch {
+                                                            toast.error('Could not mark conversation as unread');
+                                                        }
+                                                    }}
+                                                    className="ml-2 px-3 py-2 rounded-xl text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200"
+                                                >
+                                                    Mark unread
+                                                </button>
+                                            )}
                                             {typingUsers.length > 0 ? (
                                                 <p className="text-xs text-green-500 font-medium">typing…</p>
                                             ) : isPendingChat ? (
