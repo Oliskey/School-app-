@@ -977,7 +977,7 @@ const StudentDashboard: React.FC<StudentDashboardProps> = ({ onLogout, setIsHome
                 scrollKey={scrollKey}
                 activeScreen={activeBottomNav}
                 setActiveScreen={handleBottomNavClick}
-                hideHeader={hideBottomNav || view === 'profile'}
+                hideHeader={(hideBottomNav && view !== 'chat') || view === 'profile'}
                 hidePadding={isFullScreen}
                 hideBottomNav={hideBottomNav}
             >
