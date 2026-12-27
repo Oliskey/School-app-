@@ -172,6 +172,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const [messageSearchQuery, setMessageSearchQuery] = useState('');
     const [contextMessage, setContextMessage] = useState<any | null>(null);
     const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const touchStartPositionRef = useRef<{ x: number; y: number } | null>(null);
     const [messages, setMessages]                 = useState<any[]>([]);
     const [inputText, setInputText]               = useState('');
     const [activeRoomDetails, setActiveRoomDetails] = useState<any>(roomDetails || null);
@@ -620,12 +621,23 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         }
     };
 
-    const startMessageLongPress = (message: any) => {
+    const startMessageLongPress = (message: any, event: React.TouchEvent) => {
         clearLongPressTimer();
+        touchStartPositionRef.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
         longPressTimerRef.current = setTimeout(() => {
             setContextMessage(message);
             longPressTimerRef.current = null;
         }, 500);
+    };
+
+    const moveMessageLongPress = (event: React.TouchEvent) => {
+        const start = touchStartPositionRef.current;
+        const touch = event.touches[0];
+        if (!start || !touch) return;
+        if (Math.abs(touch.clientX - start.x) > 12 || Math.abs(touch.clientY - start.y) > 12) {
+            clearLongPressTimer();
+            touchStartPositionRef.current = null;
+        }
     };
 
     const copyMessage = async (message: any) => {
@@ -1063,10 +1075,10 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                             {/* Bubble */}
                                                             <div
                                                                 onContextMenu={event => { event.preventDefault(); clearLongPressTimer(); setContextMessage(msg); }}
-                                                                onTouchStart={() => startMessageLongPress(msg)}
-                                                                onTouchMove={clearLongPressTimer}
-                                                                onTouchEnd={clearLongPressTimer}
-                                                                onTouchCancel={clearLongPressTimer}
+                                                                onTouchStart={event => startMessageLongPress(msg, event)}
+                                                                onTouchMove={moveMessageLongPress}
+                                                                onTouchEnd={() => { clearLongPressTimer(); touchStartPositionRef.current = null; }}
+                                                                onTouchCancel={() => { clearLongPressTimer(); touchStartPositionRef.current = null; }}
                                                                 onMouseLeave={clearLongPressTimer}
                                                                 style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'pan-y' }}
                                                                 aria-label="Hold message for actions"
