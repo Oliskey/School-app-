@@ -1074,7 +1074,15 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                     : null;
                                             })()}
                                             {(activeRoomDetails?.is_group || activeRoomDetails?.isGroup || activeRoomDetails?.type === 'group') && (
-                                                <button type="button" onClick={openGroupManager} className="ml-2 px-3 py-2 rounded-xl text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100">Members</button>
+                                                <div className="flex items-center gap-2 mt-1">
+                                                    <button type="button" onClick={openGroupManager} className="px-3 py-2 rounded-xl text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100">Members</button>
+                                                    <span className="text-[11px] text-emerald-600 font-medium">
+                                                        {(activeRoomDetails?.participants || []).filter((participant: any) => {
+                                                            const memberId = participant.user_id || participant.userId;
+                                                            return memberId && onlineUserIds.includes(memberId);
+                                                        }).length} online
+                                                    </span>
+                                                </div>
                                             )}
                                             {!isPendingChat && activeConversationId && (
                                                 <button
