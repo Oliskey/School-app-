@@ -162,6 +162,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const [conversations, setConversations]               = useState<any[]>([]);
     const [loadingConversations, setLoadingConversations] = useState(true);
     const [searchQuery, setSearchQuery]                   = useState('');
+    const [chatFilter, setChatFilter] = useState<'all' | 'unread' | 'groups'>('all');
 
     const [messages, setMessages]                 = useState<any[]>([]);
     const [inputText, setInputText]               = useState('');
@@ -254,6 +255,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                             lastMessage: c.messages?.[0]?.content || 'No messages yet',
                             time: c.last_message_at ? formatDistanceToNow(new Date(c.last_message_at)) + ' ago' : '',
                             unreadCount: c.unread_count || 0,
+                            isGroup: Boolean(c.is_group || c.type === 'group'),
                             avatar: other?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=random`,
                             role: other?.role
                         };
@@ -566,10 +568,14 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         finally { setIsUploading(false); }
     };
 
-    const filteredConversations = conversations.filter(c =>
-        c.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.lastMessage?.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const filteredConversations = conversations.filter(c => {
+        const matchesSearch = c.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            c.lastMessage?.toLowerCase().includes(searchQuery.toLowerCase());
+        const matchesFilter = chatFilter === 'all' ||
+            (chatFilter === 'unread' && c.unreadCount > 0) ||
+            (chatFilter === 'groups' && c.isGroup);
+        return matchesSearch && matchesFilter;
+    });
 
     const hasTarget    = !!activeConversationId || isPendingChat || !!forceChatPanel;
     const showSidebar  = !hasTarget && !isMobileView;
@@ -595,6 +601,23 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                 value={searchQuery}
                                 onChange={e => setSearchQuery(e.target.value)}
                             />
+                        </div>
+                        <div className="flex gap-2 mt-3" role="group" aria-label="Filter chats">
+                            {([
+                                ['all', 'All'],
+                                ['unread', 'Unread'],
+                                ['groups', 'Groups']
+                            ] as const).map(([filter, label]) => (
+                                <button
+                                    key={filter}
+                                    type="button"
+                                    onClick={() => setChatFilter(filter)}
+                                    aria-pressed={chatFilter === filter}
+                                    className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${chatFilter === filter ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                                >
+                                    {label}
+                                </button>
+                            ))}
                         </div>
                     </div>
                     <div className="flex-1 overflow-y-auto custom-scrollbar">
