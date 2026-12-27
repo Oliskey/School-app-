@@ -2690,6 +2690,10 @@ class ExpressApiClient {
         return this.post(`/chat/rooms/${roomId}/messages`, payload);
     }
 
+    async markRoomAsUnread(roomId: string): Promise<void> {
+        return this.post(`/chat/rooms/${roomId}/unread`, {});
+    }
+
     async markRoomAsRead(roomId: string): Promise<void> {
         return this.post(`/chat/rooms/${roomId}/read`, {});
     }
