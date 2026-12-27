@@ -541,7 +541,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
             ]);
             const room = (rooms || []).find((item: any) => item.id === activeConversationId);
             if (room) setActiveRoomDetails((prev: any) => ({ ...prev, ...room }));
-            const people = Object.values(directory || {}).flatMap((value: any) => Array.isArray(value) ? value : []);
+            const people = Object.values((directory || {}) as Record<string, any>).flatMap((value: any) => Array.isArray(value) ? value : []);
             const existing = new Set((room?.participants || activeRoomDetails?.participants || []).map((p: any) => p.user_id || p.userId));
             setGroupDirectory(people.filter((person: any) => person?.userId && !existing.has(person.userId)));
         } catch (error: any) {
