@@ -425,7 +425,7 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onLogout, setIsHome
       scrollKey={scrollKey}
       activeScreen={activeBottomNav}
       setActiveScreen={handleBottomNavClick}
-      hideHeader={hideBottomNav}
+      hideHeader={hideBottomNav && view !== 'chat'}
       hidePadding={isFullScreen}
       hideBottomNav={hideBottomNav}
     >
