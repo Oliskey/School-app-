@@ -455,6 +455,39 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         }, 1500);
     };
 
+    const retryFailedMessage = async (message: any) => {
+        if (!activeConversationId || !effectiveUserId || message.deliveryStatus !== 'failed') return;
+        const retrying = { ...message, deliveryStatus: 'sending' };
+        outgoingMessagesRef.current.set(message.id, retrying);
+        setMessages(prev => prev.map(item => item.id === message.id ? retrying : item));
+        try {
+            const saved: any = await api.sendMessage({
+                conversation_id: activeConversationId,
+                sender_id: effectiveUserId,
+                content: message.content,
+                type: message.type || 'text',
+                media_url: message.mediaUrl
+            });
+            outgoingMessagesRef.current.delete(message.id);
+            if (saved?.id) {
+                const confirmed = {
+                    ...retrying,
+                    id: saved.id,
+                    senderId: saved.sender_id || effectiveUserId,
+                    createdAt: saved.created_at || retrying.createdAt,
+                    deliveryStatus: 'sent'
+                };
+                setMessages(prev => prev.map(item => item.id === message.id ? confirmed : item));
+            } else {
+                setMessages(prev => prev.map(item => item.id === message.id ? { ...retrying, deliveryStatus: 'sent' } : item));
+            }
+        } catch (error: any) {
+            outgoingMessagesRef.current.delete(message.id);
+            setMessages(prev => prev.map(item => item.id === message.id ? { ...message, deliveryStatus: 'failed' } : item));
+            toast.error(error?.message || 'Message could not be sent. Please try again.');
+        }
+    };
+
     const handleSendMessage = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!effectiveUserId || (!inputText.trim() && pendingAttachments.length === 0)) return;
@@ -750,7 +783,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                                     <span className="text-[10px] text-gray-400">
                                                                         {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                                     </span>
-                                                                    {isMe && (msg.deliveryStatus === 'sending' ? <span className="text-[9px] text-gray-400">Sending</span> : msg.deliveryStatus === 'failed' ? <span className="text-[9px] text-red-500">Not sent</span> : <span className="text-[12px] leading-none font-semibold text-gray-400" aria-label="Sent">✓</span>)}
+                                                                    {isMe && (msg.deliveryStatus === 'sending' ? <span className="text-[9px] text-gray-400">Sending</span> : msg.deliveryStatus === 'failed' ? <span className="flex items-center gap-1 text-[9px] text-red-500">Not sent <button type="button" onClick={() => retryFailedMessage(msg)} className="underline font-semibold" aria-label="Retry sending message">Retry</button></span> : <span className="text-[12px] leading-none font-semibold text-gray-400" aria-label="Sent">✓</span>)}
                                                                 </div>
                                                             )}
                                                         </div>
@@ -764,10 +797,13 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                             <div className="flex justify-start items-end gap-2 mt-3">
                                                 <div className="w-7 flex-shrink-0" />
                                                 <div className="bg-white border border-gray-100/80 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">
-                                                    <div className="flex items-center gap-1">
-                                                        <div className="chat-typing-dot w-2 h-2 bg-gray-400 rounded-full" />
-                                                        <div className="chat-typing-dot w-2 h-2 bg-gray-400 rounded-full" />
-                                                        <div className="chat-typing-dot w-2 h-2 bg-gray-400 rounded-full" />
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="flex items-center gap-1">
+                                                            <div className="chat-typing-dot w-2 h-2 bg-gray-400 rounded-full" />
+                                                            <div className="chat-typing-dot w-2 h-2 bg-gray-400 rounded-full" />
+                                                            <div className="chat-typing-dot w-2 h-2 bg-gray-400 rounded-full" />
+                                                        </div>
+                                                        <span className="text-xs text-gray-500">Typing…</span>
                                                     </div>
                                                 </div>
                                             </div>
