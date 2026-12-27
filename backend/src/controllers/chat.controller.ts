@@ -268,6 +268,36 @@ export const removeGroupMember = async (req: AuthRequest, res: Response) => {
 };
 
  
+export const toggleChatMessageReaction = async (req: AuthRequest, res: Response) => {
+    try {
+        const userId = req.user?.id;
+        const roomId = String(req.params.roomId || '');
+        const messageId = String(req.params.messageId || '');
+        const emoji = typeof req.body?.emoji === 'string' ? req.body.emoji : '';
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!(await isRoomParticipant(roomId, userId))) return res.status(403).json({ message: 'You are not a participant in this conversation' });
+        const result = await chatService.toggleMessageReaction(roomId, messageId, userId, emoji);
+        res.json(result);
+    } catch (error: any) {
+        res.status(/not found/.test(error?.message || '') ? 404 : 400).json({ message: error?.message || 'Could not update reaction' });
+    }
+};
+
+export const setChatMessagePinned = async (req: AuthRequest, res: Response) => {
+    try {
+        const userId = req.user?.id;
+        const roomId = String(req.params.roomId || '');
+        const messageId = String(req.params.messageId || '');
+        const pinned = req.body?.pinned === true;
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!(await isRoomParticipant(roomId, userId))) return res.status(403).json({ message: 'You are not a participant in this conversation' });
+        const result = await chatService.setMessagePinned(roomId, messageId, userId, pinned);
+        res.json(result);
+    } catch (error: any) {
+        res.status(/not found/.test(error?.message || '') ? 404 : 400).json({ message: error?.message || 'Could not update pinned message' });
+    }
+};
+
 export const editChatMessage = async (req: AuthRequest, res: Response) => {
     try {
         const userId = req.user?.id;
