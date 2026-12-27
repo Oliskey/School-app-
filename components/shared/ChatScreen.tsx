@@ -188,7 +188,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
 
     // 1024px breakpoint — tablets stay in mobile single-column layout
     const [isMobileView, setIsMobileView] = useState(window.innerWidth < 1024);
-    const endOfMessagesRef = useRef<HTMLDivElement>(null);
+    const messageScrollRef = useRef<HTMLDivElement>(null);
 
     const effectiveUserId = currentUserId || user?.id;
 
@@ -315,7 +315,9 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     }, [socket, activeConversationId, effectiveUserId]);
 
     useEffect(() => {
-        endOfMessagesRef.current?.scrollIntoView({ behavior: 'smooth' });
+        const messageList = messageScrollRef.current;
+        if (!messageList) return;
+        messageList.scrollTo({ top: messageList.scrollHeight, behavior: 'smooth' });
     }, [messages, typingUsers]);
 
     // File upload
@@ -440,7 +442,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
 
     // ── Render ───────────────────────────────────────────────────────────────
     return (
-        <div className="flex h-full overflow-hidden bg-white/80 backdrop-blur-md rounded-2xl shadow-lg border border-white/60">
+        <div className="flex h-full min-h-0 min-w-0 w-full overflow-hidden bg-white/80 backdrop-blur-md rounded-2xl shadow-lg border border-white/60">
 
             {/* ── Standalone sidebar (only when no active conversation on desktop) ── */}
             {showSidebar && (
@@ -504,7 +506,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
 
             {/* ── Chat area ─────────────────────────────────────────────────────── */}
             {showChat && (
-                <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-gray-50/40">
+                <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden bg-gray-50/40">
                     {(activeConversationId || isPendingChat) ? (
                         <>
                             {/* ── Chat header ───────────────────────────────────────── */}
@@ -550,7 +552,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                             )}
 
                             {/* ── Messages scrollable area ───────────────────────────── */}
-                            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-4 pt-4 pb-2">
+                            <div ref={messageScrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar px-4 pt-4 pb-2">
                                 {loadingMessages ? (
                                     <MessageSkeleton themeLight={theme.light} />
                                 ) : messages.length === 0 ? (
@@ -665,18 +667,15 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                             </div>
                                         )}
 
-                                        <div ref={endOfMessagesRef} className="h-1" />
+                                        <div className="h-1" />
                                     </div>
                                 )}
                             </div>
 
-                            {/* ── Input bar — ALWAYS pinned to bottom, never scrolls ─── */}
-                            {/*   flex-shrink-0 prevents compression                        */}
-                            {/*   sticky bottom-0 anchors it if flex breaks down            */}
-                            {/*   env(safe-area-inset-bottom) clears iPhone home bar        */}
+                            {/* The composer is a fixed flex footer; only the message list scrolls. */}
                             <div
-                                className="bg-white/90 backdrop-blur-md border-t border-gray-100/80 flex-shrink-0 sticky bottom-0 relative z-10"
-                                style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+                                className="flex-shrink-0 relative z-20 bg-white/95 backdrop-blur-md border-t border-gray-200/80 shadow-[0_-4px_16px_rgba(15,23,42,0.04)]"
+                                style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 0.25rem)' }}
                             >
                                 {/* Attachment previews */}
                                 {pendingAttachments.length > 0 && (
