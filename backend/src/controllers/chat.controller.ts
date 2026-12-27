@@ -83,6 +83,21 @@ export const markRoomAsRead = async (req: AuthRequest, res: Response) => {
     }
 };
 
+export const markRoomAsUnread = async (req: AuthRequest, res: Response) => {
+    try {
+        const roomId = String(req.params.roomId || '');
+        const userId = req.user?.id;
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!(await isRoomParticipant(roomId, userId))) {
+            return res.status(403).json({ message: 'You are not a participant in this conversation' });
+        }
+        await chatService.markRoomAsUnread(roomId, userId);
+        res.json({ success: true });
+    } catch (error: any) {
+        sendError(res, error, 'chat.controller.ts');
+    }
+};
+
 export const getUnreadCount = async (req: AuthRequest, res: Response) => {
     try {
         const userId = req.user?.id;
