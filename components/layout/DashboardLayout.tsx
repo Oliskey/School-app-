@@ -208,7 +208,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, title, onBa
     const theme = role ? THEME_CONFIG[role as keyof typeof THEME_CONFIG] : THEME_CONFIG[DashboardType.Admin];
 
     return (
-        <div className="flex h-screen w-full overflow-hidden bg-gray-50">
+        <div className="flex h-screen w-full overflow-hidden bg-white">
             {/* End-of-session celebration — renders ONLY for a user holding an
                 unseen promotion/graduation notice (students & parents). */}
             <PromotionCelebration />
@@ -318,7 +318,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, title, onBa
 
                 {/* Mobile/Tablet Bottom Nav — hidden for immersive views (individual chat, games) */}
                 {!hideBottomNav && (
-                    <nav ref={bottomNavRef} className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md shadow-[0_-2px_10px_rgba(0,0,0,0.05)] border-t border-gray-100">
+                    <nav ref={bottomNavRef} className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/90 supports-[backdrop-filter]:bg-white/75 backdrop-blur-xl border-t border-gray-200/70 shadow-[0_-4px_18px_rgba(15,23,42,0.04)]">
                         {getBottomNav()}
                     </nav>
                 )}
