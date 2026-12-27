@@ -806,7 +806,7 @@ const ParentDashboard: React.FC<ParentDashboardProps> = ({ onLogout, setIsHomePa
             onLogout={handleLogout}
             activeScreen={activeBottomNav}
             setActiveScreen={handleBottomNavClick}
-            hideHeader={hideBottomNav}
+            hideHeader={hideBottomNav && view !== 'chat'}
             hidePadding={isFullScreen}
             hideBottomNav={hideBottomNav}
         >
