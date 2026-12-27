@@ -6,8 +6,7 @@ import {
     SendIcon,
     PaperclipIcon,
     HappyIcon,
-    ChevronLeftIcon,
-    CheckCircleIcon
+    ChevronLeftIcon
 } from '../../constants';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '../../context/AuthContext';
@@ -751,7 +750,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                                     <span className="text-[10px] text-gray-400">
                                                                         {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                                     </span>
-                                                                    {isMe && (msg.deliveryStatus === 'sending' ? <span className="text-[9px] text-gray-400">Sending</span> : msg.deliveryStatus === 'failed' ? <span className="text-[9px] text-red-500">Not sent</span> : <CheckCircleIcon className="w-3 h-3 text-gray-400" />)}
+                                                                    {isMe && (msg.deliveryStatus === 'sending' ? <span className="text-[9px] text-gray-400">Sending</span> : msg.deliveryStatus === 'failed' ? <span className="text-[9px] text-red-500">Not sent</span> : <span className="text-[12px] leading-none font-semibold text-gray-400" aria-label="Sent">✓</span>)}
                                                                 </div>
                                                             )}
                                                         </div>
