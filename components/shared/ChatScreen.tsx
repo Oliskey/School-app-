@@ -298,6 +298,9 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                 const serverMessages = data.map((m: any) => ({
                     id: m.id, content: m.content, senderId: m.sender_id,
                     createdAt: m.created_at, type: m.type, mediaUrl: m.media_url,
+                    reactions: Array.isArray(m.reactions) ? m.reactions : [],
+                    is_pinned: Boolean(m.is_pinned), pinned_by: m.pinned_by, pinned_at: m.pinned_at,
+                    is_edited: Boolean(m.is_edited), is_deleted: Boolean(m.is_deleted),
                     deliveryStatus: 'sent',
                     sender: {
                         id: m.sender?.id || m.sender_id,
