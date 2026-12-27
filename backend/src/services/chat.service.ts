@@ -264,10 +264,18 @@ export class ChatService {
     }
 
     async markRoomAsRead(roomId: string, userId: string) {
-        await prisma.chatParticipant.updateMany({
-            where: { room_id: roomId, user_id: userId },
-            data: { last_read_at: new Date() }
-        });
+        const readAt = new Date();
+        await prisma.$transaction([
+            prisma.chatParticipant.updateMany({
+                where: { room_id: roomId, user_id: userId },
+                data: { last_read_at: readAt }
+            }),
+            prisma.chatMessage.updateMany({
+                where: { room_id: roomId, sender_id: { not: userId }, is_read: false },
+                data: { is_read: true }
+            })
+        ]);
+        SocketService.emitToRoom(roomId, 'chat:messages_read', { room_id: roomId, reader_id: userId, read_at: readAt.toISOString() });
     }
 
     async getUnreadCount(userId: string): Promise<number> {
