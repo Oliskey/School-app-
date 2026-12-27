@@ -13,7 +13,9 @@ import {
     addGroupMembers,
     removeGroupMember,
     editChatMessage,
-    deleteChatMessageForEveryone
+    deleteChatMessageForEveryone,
+    toggleChatMessageReaction,
+    setChatMessagePinned
 } from '../controllers/chat.controller';
 import { authenticate } from '../middleware/auth.middleware';
 
@@ -27,6 +29,8 @@ router.get('/rooms/:roomId/messages', getChatMessages);
 router.post('/rooms/:roomId/messages', sendMessage);
 router.patch('/rooms/:roomId/messages/:messageId', editChatMessage);
 router.delete('/rooms/:roomId/messages/:messageId', deleteChatMessageForEveryone);
+router.post('/rooms/:roomId/messages/:messageId/reactions', toggleChatMessageReaction);
+router.patch('/rooms/:roomId/messages/:messageId/pin', setChatMessagePinned);
 router.post('/rooms/:roomId/read', markRoomAsRead);
 router.post('/rooms/:roomId/unread', markRoomAsUnread);
 router.post('/rooms/group', createGroupChat);
