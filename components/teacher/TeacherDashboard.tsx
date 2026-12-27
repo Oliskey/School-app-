@@ -392,8 +392,8 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onLogout, setIsHome
 
   if (profileError && !teacherId) {
     return (
-        <div className="flex flex-col items-center justify-center h-screen p-6 text-center bg-gray-50">
-            <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full">
+        <div className="flex flex-col items-center justify-center h-screen p-6 text-center bg-white">
+            <div className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm max-w-md w-full">
                 <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
                     <span className="text-3xl">👨‍🏫</span>
                 </div>
