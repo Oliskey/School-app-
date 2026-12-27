@@ -305,7 +305,8 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                     reactions: Array.isArray(m.reactions) ? m.reactions : [],
                     is_pinned: Boolean(m.is_pinned), pinned_by: m.pinned_by, pinned_at: m.pinned_at,
                     is_edited: Boolean(m.is_edited), is_deleted: Boolean(m.is_deleted),
-                    deliveryStatus: 'sent',
+                    is_read: Boolean(m.is_read),
+                    deliveryStatus: m.is_read ? 'read' : 'sent',
                     sender: {
                         id: m.sender?.id || m.sender_id,
                         name: m.sender?.student_profile?.display_name || m.sender?.full_name || 'User',
@@ -438,7 +439,13 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
             setMessages(prev => prev.map(message => message.id === payload.id ? { ...message, is_pinned: payload.is_pinned, pinned_by: payload.pinned_by, pinned_at: payload.pinned_at } : message));
         };
 
+        const handleMessagesRead = ({ reader_id }: { reader_id: string }) => {
+            if (reader_id === effectiveUserId) return;
+            setMessages(prev => prev.map(message => message.senderId === effectiveUserId ? { ...message, is_read: true, deliveryStatus: 'read' } : message));
+        };
+
         socket.on('chat:message_deleted', handleMessageDeleted);
+        socket.on('chat:messages_read', handleMessagesRead);
         socket.on('chat:message_reactions_updated', handleReactionsUpdated);
         socket.on('chat:message_pin_updated', handlePinUpdated);
         socket.on('user:typing', handleTyping);
@@ -447,6 +454,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
             socket.off('chat:message', handleNewMessage);
             socket.off('chat:message_updated', handleMessageUpdated);
             socket.off('chat:message_deleted', handleMessageDeleted);
+            socket.off('chat:messages_read', handleMessagesRead);
             socket.off('chat:message_reactions_updated', handleReactionsUpdated);
             socket.off('chat:message_pin_updated', handlePinUpdated);
             socket.off('user:typing', handleTyping);
@@ -1287,7 +1295,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                                     <span className="text-[10px] text-gray-400">
                                                                         {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                                     </span>
-                                                                    {isMe && (msg.deliveryStatus === 'sending' ? <span className="text-[9px] text-gray-400">Sending</span> : msg.deliveryStatus === 'failed' ? <span className="flex items-center gap-1 text-[9px] text-red-500">Not sent <button type="button" onClick={() => retryFailedMessage(msg)} className="underline font-semibold" aria-label="Retry sending message">Retry</button></span> : <span className="text-[12px] leading-none font-semibold text-gray-400" aria-label="Sent">✓</span>)}
+                                                                    {isMe && (msg.deliveryStatus === 'sending' ? <span className="text-[9px] text-gray-400">Sending</span> : msg.deliveryStatus === 'failed' ? <span className="flex items-center gap-1 text-[9px] text-red-500">Not sent <button type="button" onClick={() => retryFailedMessage(msg)} className="underline font-semibold" aria-label="Retry sending message">Retry</button></span> : <span className={`text-[12px] leading-none font-semibold ${msg.deliveryStatus === 'read' || msg.is_read ? 'text-sky-500' : 'text-gray-400'}`} aria-label={msg.deliveryStatus === 'read' || msg.is_read ? 'Read' : 'Sent'}>{msg.deliveryStatus === 'read' || msg.is_read ? '✓✓' : '✓'}</span>)}
                                                                 </div>
                                                             )}
                                                         </div>
