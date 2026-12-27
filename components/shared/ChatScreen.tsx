@@ -168,6 +168,8 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const [inputText, setInputText]               = useState('');
     const [activeRoomDetails, setActiveRoomDetails] = useState<any>(roomDetails || null);
     const [loadingMessages, setLoadingMessages]   = useState(false);
+    const [hasMoreMessages, setHasMoreMessages] = useState(false);
+    const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
 
     // Follow the parent-driven conversation. `activeConversationId` was only
     // seeded ONCE at mount from the prop, so in the two-pane MessagesLayout,
@@ -212,7 +214,16 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     // Load conversation list (for standalone sidebar mode)
     useEffect(() => {
         const load = async () => {
-            if (!effectiveUserId) return;
+            // The Messages page already loaded this user's rooms. Do not fetch them
+            // again when ChatScreen is embedded for a selected conversation.
+            if (resolvedId || forceChatPanel) {
+                setLoadingConversations(false);
+                return;
+            }
+            if (!effectiveUserId) {
+                setLoadingConversations(false);
+                return;
+            }
             try {
                 const data = await api.getChatRooms();
                 if (data) {
@@ -238,7 +249,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
             }
         };
         load();
-    }, [effectiveUserId]);
+    }, [effectiveUserId, resolvedId, forceChatPanel]);
 
     // Load messages for active conversation
     const loadMessages = useCallback(async (showLoader = true) => {
@@ -247,6 +258,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         try {
             const data = await api.getMessages(activeConversationId);
             if (data) {
+                setHasMoreMessages(data.length === 50);
                 setMessages(data.map((m: any) => ({
                     id: m.id,
                     content: m.content,
@@ -270,6 +282,46 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
             if (showLoader) setLoadingMessages(false);
         }
     }, [activeConversationId, conversations]);
+
+    const loadOlderMessages = useCallback(async () => {
+        if (!activeConversationId || !hasMoreMessages || loadingOlderMessages || !messages.length) return;
+        const firstMessage = messages[0];
+        const messageList = messageScrollRef.current;
+        const previousHeight = messageList?.scrollHeight || 0;
+        const previousTop = messageList?.scrollTop || 0;
+        setLoadingOlderMessages(true);
+        try {
+            const older = await api.getMessages(activeConversationId, firstMessage.createdAt);
+            setHasMoreMessages(older.length === 50);
+            if (older.length) {
+                setMessages(current => {
+                    const existing = new Set(current.map(message => message.id));
+                    return [...older.filter((message: any) => !existing.has(message.id)).map((m: any) => ({
+                        id: m.id,
+                        content: m.content,
+                        senderId: m.sender_id,
+                        createdAt: m.created_at,
+                        type: m.type,
+                        mediaUrl: m.media_url,
+                        sender: {
+                            id: m.sender?.id || m.sender_id,
+                            name: m.sender?.student_profile?.display_name || m.sender?.full_name || 'User',
+                            avatarUrl: m.sender?.avatar_url,
+                            role: m.sender?.role
+                        }
+                    })), ...current];
+                });
+                requestAnimationFrame(() => {
+                    if (messageList) messageList.scrollTop = messageList.scrollHeight - previousHeight + previousTop;
+                });
+            }
+        } catch (error) {
+            console.error('Error loading older messages', error);
+            toast.error('Could not load earlier messages. Please try again.');
+        } finally {
+            setLoadingOlderMessages(false);
+        }
+    }, [activeConversationId, hasMoreMessages, loadingOlderMessages, messages]);
 
     useEffect(() => {
         if (activeConversationId) {
@@ -567,6 +619,18 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                     </div>
                                 ) : (
                                     <div className="space-y-1">
+                                        {hasMoreMessages && (
+                                            <div className="flex justify-center py-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={loadOlderMessages}
+                                                    disabled={loadingOlderMessages}
+                                                    className="px-3 py-2 rounded-full bg-white border border-gray-200 text-xs font-semibold text-gray-600 shadow-sm disabled:opacity-60"
+                                                >
+                                                    {loadingOlderMessages ? 'Loading earlier messages…' : 'Load earlier messages'}
+                                                </button>
+                                            </div>
+                                        )}
                                         {messages.map((msg, idx) => {
                                             const isMe       = msg.senderId === effectiveUserId;
                                             const first      = isFirstInGroup(messages, idx);
