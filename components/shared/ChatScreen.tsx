@@ -394,11 +394,32 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
             );
         };
 
+        const handleMessageUpdated = (updated: any) => {
+            setMessages(prev => prev.map(message => message.id === updated.id ? {
+                ...message,
+                content: updated.content,
+                is_edited: true,
+                isEdited: true
+            } : message));
+        };
+        const handleMessageDeleted = ({ id }: { id: string }) => {
+            setMessages(prev => prev.map(message => message.id === id ? {
+                ...message,
+                content: 'This message was deleted',
+                is_deleted: true,
+                isDeleted: true
+            } : message));
+        };
+
         socket.on('chat:message', handleNewMessage);
+        socket.on('chat:message_updated', handleMessageUpdated);
+        socket.on('chat:message_deleted', handleMessageDeleted);
         socket.on('user:typing', handleTyping);
         return () => {
             socket.emit('leave-chat-room', activeConversationId);
             socket.off('chat:message', handleNewMessage);
+            socket.off('chat:message_updated', handleMessageUpdated);
+            socket.off('chat:message_deleted', handleMessageDeleted);
             socket.off('user:typing', handleTyping);
         };
     }, [socket, activeConversationId, effectiveUserId]);
