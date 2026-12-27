@@ -980,7 +980,8 @@ const StudentDashboard: React.FC<StudentDashboardProps> = ({ onLogout, setIsHome
                 hideHeader={(hideBottomNav && view !== 'chat') || view === 'profile'}
                 hidePadding={isFullScreen}
                 hideBottomNav={hideBottomNav}
-            >
+            
+      hideDemoBanner={view === 'chat'}>
                 <div key={`${view}-${version}`} className="h-full w-full">
                     <ErrorBoundary>
                         <Suspense fallback={<DashboardSuspenseFallback />}>
