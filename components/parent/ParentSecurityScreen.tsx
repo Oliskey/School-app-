@@ -47,7 +47,7 @@ const ParentSecurityScreen: React.FC<ParentSecurityScreenProps> = ({ navigateTo 
     }
 
     return (
-        <div className="p-4 space-y-5 bg-gray-50">
+        <div className="p-4 space-y-5 bg-white">
             <div className="bg-white rounded-xl shadow-sm p-2">
                 <motion.button
                     whileHover={{ x: 2 }}
