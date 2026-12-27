@@ -178,6 +178,10 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const [messages, setMessages]                 = useState<any[]>([]);
     const [inputText, setInputText]               = useState('');
     const [replyingTo, setReplyingTo] = useState<any | null>(null);
+    const [forwardingMessage, setForwardingMessage] = useState<any | null>(null);
+    const [forwardRooms, setForwardRooms] = useState<any[]>([]);
+    const [loadingForwardRooms, setLoadingForwardRooms] = useState(false);
+    const [infoMessage, setInfoMessage] = useState<any | null>(null);
     const [activeRoomDetails, setActiveRoomDetails] = useState<any>(roomDetails || null);
     const [loadingMessages, setLoadingMessages]   = useState(false);
     const [hasMoreMessages, setHasMoreMessages] = useState(false);
@@ -615,6 +619,38 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
             setMessages(prev => prev.map(item => item.id === message.id ? { ...item, content: 'This message was deleted', is_deleted: true, isDeleted: true } : item));
             toast.success('Message deleted.');
         } catch (error: any) { toast.error(error?.message || 'Could not delete message.'); }
+    };
+
+    const openForwardPicker = async (message: any) => {
+        setContextMessage(null);
+        setForwardingMessage(message);
+        setLoadingForwardRooms(true);
+        try {
+            const rooms = await api.getChatRooms();
+            setForwardRooms(Array.isArray(rooms) ? rooms : []);
+        } catch (error: any) {
+            setForwardingMessage(null);
+            toast.error(error?.message || 'Could not load chats to forward to.');
+        } finally {
+            setLoadingForwardRooms(false);
+        }
+    };
+
+    const forwardMessageToRoom = async (room: any) => {
+        if (!forwardingMessage || !room?.id) return;
+        try {
+            const originalContent = String(forwardingMessage.content || forwardingMessage.mediaUrl || 'Attachment');
+            await api.sendMessage({
+                conversation_id: room.id,
+                content: `Forwarded\\n${originalContent}`,
+                type: forwardingMessage.type || 'text',
+                media_url: forwardingMessage.mediaUrl
+            });
+            setForwardingMessage(null);
+            toast.success('Message forwarded.');
+        } catch (error: any) {
+            toast.error(error?.message || 'Could not forward this message.');
+        }
     };
 
     const clearLongPressTimer = () => {
@@ -1217,6 +1253,8 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                             <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">Message options</p>
                                             <button type="button" onClick={() => { copyMessage(contextMessage); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Copy message</button>
                                             <button type="button" onClick={() => { setReplyingTo(contextMessage); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Reply to message</button>
+                                            <button type="button" onClick={() => openForwardPicker(contextMessage)} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Forward message</button>
+                                            <button type="button" onClick={() => { setInfoMessage(contextMessage); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Message information</button>
                                             <button type="button" onClick={() => { setMessageSelectionMode(true); setSelectedMessageIds([contextMessage.id]); setContextMessage(null); }} className="w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-700 hover:bg-gray-50">Select message</button>
                                             {contextMessage.senderId === effectiveUserId && contextMessage.type === 'text' && !contextMessage.is_deleted && (
                                                 <>
@@ -1225,6 +1263,29 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                 </>
                                             )}
                                             <button type="button" onClick={() => setContextMessage(null)} className="mt-1 w-full rounded-xl bg-gray-100 px-3 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-200">Cancel</button>
+                                        </motion.div>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+
+                            <AnimatePresence>
+                                {forwardingMessage && (
+                                    <motion.div className="fixed inset-0 z-[85] flex items-end sm:items-center justify-center bg-slate-950/40 p-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setForwardingMessage(null)}>
+                                        <motion.div role="dialog" aria-modal="true" aria-label="Forward message" className="w-full max-w-sm max-h-[75vh] overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 12, opacity: 0 }} onClick={event => event.stopPropagation()}>
+                                            <div className="mb-3 flex items-center justify-between"><h3 className="font-semibold text-gray-900">Forward to…</h3><button type="button" onClick={() => setForwardingMessage(null)} className="rounded-lg px-2 py-1 text-gray-500">✕</button></div>
+                                            {loadingForwardRooms ? <p className="py-6 text-center text-sm text-gray-500">Loading chats…</p> : forwardRooms.length ? forwardRooms.map((room: any) => {
+                                                const other = room.participants?.find((participant: any) => participant.user_id !== effectiveUserId)?.user;
+                                                const name = room.is_group || room.type === 'group' ? room.name : (other?.student_profile?.display_name || other?.full_name || room.name || 'Chat');
+                                                return <button key={room.id} type="button" onClick={() => forwardMessageToRoom(room)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-gray-50"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">{String(name || 'C').slice(0,1).toUpperCase()}</span><span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-800">{name}</span><span className="text-xs text-indigo-600">Forward</span></button>;
+                                            }) : <p className="py-6 text-center text-sm text-gray-500">No chats available.</p>}
+                                        </motion.div>
+                                    </motion.div>
+                                )}
+                                {infoMessage && (
+                                    <motion.div className="fixed inset-0 z-[86] flex items-end sm:items-center justify-center bg-slate-950/40 p-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setInfoMessage(null)}>
+                                        <motion.div role="dialog" aria-modal="true" aria-label="Message information" className="w-full max-w-sm rounded-2xl bg-white p-4 shadow-2xl" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 12, opacity: 0 }} onClick={event => event.stopPropagation()}>
+                                            <div className="mb-3 flex items-center justify-between"><h3 className="font-semibold text-gray-900">Message information</h3><button type="button" onClick={() => setInfoMessage(null)} className="rounded-lg px-2 py-1 text-gray-500">✕</button></div>
+                                            <div className="space-y-3 text-sm"><div><p className="text-xs text-gray-400">Sent by</p><p className="font-medium text-gray-800">{infoMessage.sender?.name || (infoMessage.senderId === effectiveUserId ? 'You' : 'User')}</p></div><div><p className="text-xs text-gray-400">Sent</p><p className="font-medium text-gray-800">{infoMessage.createdAt ? new Date(infoMessage.createdAt).toLocaleString() : 'Time unavailable'}</p></div><div><p className="text-xs text-gray-400">Type</p><p className="font-medium capitalize text-gray-800">{infoMessage.type || 'text'}</p></div><div><p className="text-xs text-gray-400">Status</p><p className="font-medium text-gray-800">{infoMessage.deliveryStatus || (infoMessage.senderId === effectiveUserId ? 'Sent' : 'Received')}</p></div>{(infoMessage.is_edited || infoMessage.isEdited) && <p className="text-xs text-gray-500">Edited</p>}</div>
                                         </motion.div>
                                     </motion.div>
                                 )}
