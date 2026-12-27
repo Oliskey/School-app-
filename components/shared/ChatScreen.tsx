@@ -191,6 +191,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     // 1024px breakpoint — tablets stay in mobile single-column layout
     const [isMobileView, setIsMobileView] = useState(window.innerWidth < 1024);
     const messageScrollRef = useRef<HTMLDivElement>(null);
+    const preserveMessageScrollRef = useRef(false);
 
     const effectiveUserId = currentUserId || user?.id;
 
@@ -294,6 +295,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
             const older = await api.getMessages(activeConversationId, firstMessage.createdAt);
             setHasMoreMessages(older.length === 50);
             if (older.length) {
+                preserveMessageScrollRef.current = true;
                 setMessages(current => {
                     const existing = new Set(current.map(message => message.id));
                     return [...older.filter((message: any) => !existing.has(message.id)).map((m: any) => ({
@@ -367,6 +369,10 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     }, [socket, activeConversationId, effectiveUserId]);
 
     useEffect(() => {
+        if (preserveMessageScrollRef.current) {
+            preserveMessageScrollRef.current = false;
+            return;
+        }
         const messageList = messageScrollRef.current;
         if (!messageList) return;
         messageList.scrollTo({ top: messageList.scrollHeight, behavior: 'smooth' });
