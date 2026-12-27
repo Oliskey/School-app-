@@ -164,7 +164,11 @@ export class SocketService {
       // id, never a client-supplied value, so a socket can't spoof someone
       // else's typing indicator in a room it's joined.
       socket.on('typing', ({ roomId, isTyping }: { roomId: string; isTyping: boolean }) => {
-        socket.to(`chat:room:${roomId}`).emit('user:typing', { userId: authedUser.id, isTyping });
+        // A socket must have passed join-chat-room membership checks before it
+        // can publish anything into that conversation. Do not trust a client-
+        // supplied room id for typing events.
+        if (!roomId || !socket.rooms.has(`chat:room:${roomId}`)) return;
+        socket.to(`chat:room:${roomId}`).emit('user:typing', { userId: authedUser.id, isTyping: Boolean(isTyping) });
       });
 
       // Only members who have joined this room can announce recording status.
