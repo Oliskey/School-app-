@@ -999,7 +999,7 @@ const StudentDashboard: React.FC<StudentDashboardProps> = ({ onLogout, setIsHome
                                     componentProps.department = student?.department;
                                 }
                                 if (view === 'chat') {
-                                    componentProps.currentUserId = student?.id;
+                                    componentProps.currentUserId = currentUser?.id;
                                     componentProps.forceChatPanel = !!(routeProps?.targetUserId || routeProps?.conversationId);
                                 }
 
