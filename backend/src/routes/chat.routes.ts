@@ -4,6 +4,7 @@ import {
     getChatMessages,
     sendMessage,
     markRoomAsRead,
+    markRoomAsUnread,
     getUnreadCount,
     getChatContacts,
     getRoleContacts,
@@ -27,6 +28,7 @@ router.post('/rooms/:roomId/messages', sendMessage);
 router.patch('/rooms/:roomId/messages/:messageId', editChatMessage);
 router.delete('/rooms/:roomId/messages/:messageId', deleteChatMessageForEveryone);
 router.post('/rooms/:roomId/read', markRoomAsRead);
+router.post('/rooms/:roomId/unread', markRoomAsUnread);
 router.post('/rooms/group', createGroupChat);
 router.post('/rooms/:roomId/members', addGroupMembers);
 router.delete('/rooms/:roomId/members/:memberId', removeGroupMember);
