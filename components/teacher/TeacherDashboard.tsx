@@ -323,7 +323,9 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onLogout, setIsHome
     learningHub: (props: any) => <TeacherLearningHubScreen {...props} teacherId={teacherId || ''} />,
     learningHubResource: LearningHubResourceViewer,
     cbtScores: CBTScoresScreen,
-    cbtManagement: (props: any) => <CBTManagementScreen {...props} schoolId={effectiveSchoolId} />,
+    // Keep the screen component type stable; the dashboard re-renders often.
+    // An inline wrapper here remounted CBT on every parent render and reset its task state.
+    cbtManagement: CBTManagementScreen,
     addStudent: AddStudentScreen,
     quizBuilder: (props: any) => <QuizBuilderScreen {...props} teacherId={teacherId || ''} onClose={handleBack} />,
     classGradebook: (props: any) => <ClassGradebookScreen {...props} teacherId={teacherId || ''} handleBack={handleBack} />,
