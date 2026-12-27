@@ -33,6 +33,7 @@ interface DashboardLayoutProps {
     // normal centered/padded content width instead of going full-bleed.
     stickyFooterLayout?: boolean;
     hideBottomNav?: boolean;
+    hideDemoBanner?: boolean;
     onLogout?: () => void;
     // Identifies the screen currently being shown (e.g. `${view}::${JSON.stringify(props)}`).
     // Scroll position is remembered per key for the life of the session: the first time a
@@ -45,7 +46,7 @@ import { useProfile } from '../../context/ProfileContext';
 import { useAutoSync } from '../../hooks/useAutoSync';
 import { useBottomNavHeight } from '../shared/useDockedBar';
 
-const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, title, onBack, activeScreen = 'home', setActiveScreen = () => { }, hideHeader = false, hideSidebar = false, hidePadding = false, stickyFooterLayout = false, hideBottomNav = false, onLogout, scrollKey }) => {
+const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, title, onBack, activeScreen = 'home', setActiveScreen = () => { }, hideHeader = false, hideSidebar = false, hidePadding = false, stickyFooterLayout = false, hideBottomNav = false, hideDemoBanner = false, onLogout, scrollKey }) => {
     // Lets docked bars and the floating install button stack above the nav.
     const bottomNavRef = useBottomNavHeight<HTMLElement>();
     const { t } = useTranslation();
@@ -208,7 +209,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, title, onBa
     const theme = role ? THEME_CONFIG[role as keyof typeof THEME_CONFIG] : THEME_CONFIG[DashboardType.Admin];
 
     return (
-        <div className="flex h-screen w-full overflow-hidden bg-white">
+        <div className="flex h-[100dvh] min-h-0 w-full overflow-hidden bg-white">
             {/* End-of-session celebration — renders ONLY for a user holding an
                 unseen promotion/graduation notice (students & parents). */}
             <PromotionCelebration />
@@ -244,10 +245,10 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, title, onBa
             )}
 
             {/* Main Content Area */}
-            <div className={`flex-1 flex flex-col h-screen w-full ${!hideSidebar ? 'lg:ml-64' : ''} overflow-hidden min-w-0 relative`}>
+            <div className={`flex-1 flex flex-col h-full min-h-0 w-full ${!hideSidebar ? 'lg:ml-64' : ''} overflow-hidden min-w-0 relative`}>
 
                 {/* Demo Banner — visible in demo mode */}
-                {isDemo && (
+                {isDemo && !hideDemoBanner && (
                     <div className="flex-shrink-0 bg-gradient-to-r from-blue-700 to-indigo-700 text-white px-3 py-2 flex flex-wrap items-center gap-2 text-xs font-medium z-30">
                         <span className="flex items-center gap-1.5 flex-shrink-0">
                             <span className="w-1.5 h-1.5 rounded-full bg-yellow-300 animate-pulse" />
