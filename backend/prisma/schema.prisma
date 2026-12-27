@@ -2603,6 +2603,10 @@ model ChatMessage {
   is_read    Boolean   @default(false)
   is_deleted Boolean   @default(false)
   is_edited  Boolean   @default(false)
+  reactions  Json      @default("[]")
+  is_pinned  Boolean   @default(false)
+  pinned_by  String?
+  pinned_at  DateTime?
   created_at DateTime  @default(now())
   updated_at DateTime  @updatedAt
   room       ChatRoom  @relation(fields: [room_id], references: [id], onDelete: Cascade)
