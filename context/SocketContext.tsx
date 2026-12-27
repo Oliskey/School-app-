@@ -332,7 +332,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       socketRef.current = null;
       setSocketInstance(null);
     };
-  }, [user?.school_id, queryClient, lowData]);
+  }, [user?.id, user?.school_id, queryClient, lowData]);
 
   return (
     <SocketContext.Provider value={{ socket: socketInstance }}>
