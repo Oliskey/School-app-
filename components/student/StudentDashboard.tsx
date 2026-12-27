@@ -333,7 +333,7 @@ const Overview: React.FC<{
     ];
 
     if (loading) return (
-        <div className="p-4 lg:p-6 bg-gray-50 min-h-full animate-pulse">
+        <div className="p-4 lg:p-6 bg-white min-h-full animate-pulse">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 space-y-6">
                     <div className="space-y-3">
@@ -362,7 +362,7 @@ const Overview: React.FC<{
     );
 
     return (
-        <div className="p-4 lg:p-6 bg-gray-50 min-h-full">
+        <div className="p-4 lg:p-6 bg-white min-h-full">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Main content */}
                 <div className="lg:col-span-2 space-y-6">
@@ -852,8 +852,8 @@ const StudentDashboard: React.FC<StudentDashboardProps> = ({ onLogout, setIsHome
 
     if (!student) {
         return (
-            <div className="flex flex-col items-center justify-center h-full p-6 text-center bg-gray-50">
-                <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full">
+            <div className="flex flex-col items-center justify-center h-full p-6 text-center bg-white">
+                <div className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm max-w-md w-full">
                     <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
                         <span className="text-3xl">🎓</span>
                     </div>
