@@ -965,6 +965,11 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                 </button>
                                             </div>
                                         )}
+                                        {messageSearchQuery && visibleMessages.length === 0 && (
+                                            <div className="py-10 text-center text-sm text-gray-500">
+                                                No matching messages in the messages currently loaded.
+                                            </div>
+                                        )}
                                         {visibleMessages.map((msg, idx) => {
                                             const isMe       = msg.senderId === effectiveUserId;
                                             const first      = isFirstInGroup(visibleMessages, idx);
