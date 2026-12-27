@@ -190,7 +190,7 @@ const StageAccordion: React.FC<{ title: string; count: number; children: React.R
   const open = forceOpen || isOpen;
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm hover:shadow-md transition-shadow duration-200 overflow-hidden">
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-shadow duration-200 overflow-hidden">
       <motion.button
         onClick={() => setIsOpen(!open)}
         whileTap={{ scale: 0.99 }}
@@ -229,11 +229,11 @@ const SubStageAccordion: React.FC<{ title: string; count: number; children: Reac
   // is invisible and the search looks broken.
   const open = forceOpen || isOpen;
   return (
-    <div className="bg-gray-50 rounded-xl overflow-hidden">
+    <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
       <motion.button
         onClick={() => setIsOpen(!open)}
         whileTap={{ scale: 0.99 }}
-        className="w-full flex justify-between items-center p-3 text-left hover:bg-gray-100 transition-colors"
+        className="w-full flex justify-between items-center p-3 text-left hover:bg-gray-50 transition-colors"
         aria-expanded={open}
       >
         <h4 className="font-semibold text-gray-700">{title}</h4>
@@ -682,13 +682,13 @@ const StudentListScreen: React.FC<StudentListScreenProps> = ({ filter, navigateT
   };
 
   return (
-    <div className="flex flex-col h-full bg-gray-100 relative">
-      <div className="p-4 bg-gray-100 z-10 space-y-3">
+    <div className="flex flex-col h-full bg-white relative">
+      <div className="p-4 bg-white z-10 space-y-3">
         <div className="relative">
           <span className="absolute inset-y-0 left-0 flex items-center pl-3">
             <SearchIcon className="text-gray-600" />
           </span>
-          <input type="text" placeholder="Search by name..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-10 pr-4 py-2.5 text-gray-700 bg-white border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500" aria-label="Search for a student" />
+          <input type="text" placeholder="Search by name..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-11 pr-4 py-3 text-[15px] text-gray-800 placeholder:text-gray-400 bg-white border border-gray-200 rounded-2xl shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-colors" aria-label="Search for a student" />
         </div>
 
         {!filter && (
@@ -697,14 +697,14 @@ const StudentListScreen: React.FC<StudentListScreenProps> = ({ filter, navigateT
               <motion.button
                 whileTap={{ scale: 0.97 }}
                 onClick={() => setViewMode('stage')}
-                className={`flex-1 py-1.5 text-sm font-medium rounded-lg transition-colors ${viewMode === 'stage' ? 'bg-white text-indigo-600 shadow-sm ring-1 ring-gray-200' : 'text-gray-500 hover:bg-gray-200'}`}
+                className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition-colors ${viewMode === 'stage' ? 'bg-white text-indigo-600 shadow-sm ring-1 ring-gray-200' : 'text-gray-500 hover:bg-gray-50'}`}
               >
                 By Stage
               </motion.button>
               <motion.button
                 whileTap={{ scale: 0.97 }}
                 onClick={() => setViewMode('class')}
-                className={`flex-1 py-1.5 text-sm font-medium rounded-lg transition-colors ${viewMode === 'class' ? 'bg-white text-indigo-600 shadow-sm ring-1 ring-gray-200' : 'text-gray-500 hover:bg-gray-200'}`}
+                className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition-colors ${viewMode === 'class' ? 'bg-white text-indigo-600 shadow-sm ring-1 ring-gray-200' : 'text-gray-500 hover:bg-gray-50'}`}
               >
                 By Class
               </motion.button>
