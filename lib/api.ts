@@ -2643,12 +2643,13 @@ class ExpressApiClient {
         return this.get('/forum/data');
     }
 
-    async getChatRoomMessages(roomId: string | number): Promise<any[]> {
-        return this.get(`/chat/rooms/${roomId}/messages`);
+    async getChatRoomMessages(roomId: string | number, before?: string): Promise<any[]> {
+        const query = before ? `?before=${encodeURIComponent(before)}` : '';
+        return this.get(`/chat/rooms/${roomId}/messages${query}`);
     }
 
-    async getMessages(roomId: string | number): Promise<any[]> {
-        return this.getChatRoomMessages(roomId);
+    async getMessages(roomId: string | number, before?: string): Promise<any[]> {
+        return this.getChatRoomMessages(roomId, before);
     }
 
     async sendChatMessage(roomId: string, content: string, type: string = 'text'): Promise<any> {
