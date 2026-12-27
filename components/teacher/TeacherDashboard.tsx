@@ -428,7 +428,8 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onLogout, setIsHome
       hideHeader={hideBottomNav && view !== 'chat'}
       hidePadding={isFullScreen}
       hideBottomNav={hideBottomNav}
-    >
+    
+      hideDemoBanner={view === 'chat'}>
       <div key={`${view}-${version}`} className="w-full h-full">
         <ErrorBoundary
           key={view}
