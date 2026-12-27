@@ -189,6 +189,13 @@ export class ChatService {
         return updated;
     }
 
+    async markRoomAsUnread(roomId: string, userId: string) {
+        await prisma.chatParticipant.updateMany({
+            where: { room_id: roomId, user_id: userId },
+            data: { last_read_at: null }
+        });
+    }
+
     async markRoomAsRead(roomId: string, userId: string) {
         await prisma.chatParticipant.updateMany({
             where: { room_id: roomId, user_id: userId },
