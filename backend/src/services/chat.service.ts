@@ -172,6 +172,23 @@ export class ChatService {
         return message;
     }
 
+    async editMessage(roomId: string, messageId: string, senderId: string, content: string) {
+        const message = await prisma.chatMessage.findFirst({ where: { id: messageId, room_id: roomId, sender_id: senderId, is_deleted: false } });
+        if (!message) throw new Error('Message not found or you cannot edit it');
+        if (message.created_at.getTime() < Date.now() - 15 * 60 * 1000) throw new Error('Messages can only be edited within 15 minutes');
+        const updated = await prisma.chatMessage.update({ where: { id: messageId }, data: { content: content.trim(), is_edited: true } });
+        SocketService.emitToRoom(roomId, 'chat:message_updated', updated);
+        return updated;
+    }
+
+    async deleteMessageForEveryone(roomId: string, messageId: string, senderId: string) {
+        const message = await prisma.chatMessage.findFirst({ where: { id: messageId, room_id: roomId, sender_id: senderId, is_deleted: false } });
+        if (!message) throw new Error('Message not found or you cannot delete it');
+        const updated = await prisma.chatMessage.update({ where: { id: messageId }, data: { is_deleted: true, content: 'This message was deleted' } });
+        SocketService.emitToRoom(roomId, 'chat:message_deleted', { id: messageId, room_id: roomId });
+        return updated;
+    }
+
     async markRoomAsRead(roomId: string, userId: string) {
         await prisma.chatParticipant.updateMany({
             where: { room_id: roomId, user_id: userId },
