@@ -55,7 +55,7 @@ const CBTScoresScreen: React.FC<CBTScoresScreenProps> = ({ test }) => {
     if (!test) return <div className="flex items-center justify-center min-h-[40vh] p-8 text-center text-gray-500">Select a test to view scores.</div>;
 
     return (
-        <div className="flex flex-col h-full bg-gray-50">
+        <div className="flex flex-col h-full bg-white">
             <div className="p-4 bg-white border-b shadow-sm">
                 <h2 className="text-xl font-bold text-gray-800">{test.title} - Results</h2>
                 <div className="flex space-x-4 mt-2 text-sm text-gray-600">
