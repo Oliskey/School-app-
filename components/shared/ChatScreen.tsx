@@ -192,6 +192,8 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const [isMobileView, setIsMobileView] = useState(window.innerWidth < 1024);
     const messageScrollRef = useRef<HTMLDivElement>(null);
     const preserveMessageScrollRef = useRef(false);
+    const outgoingMessagesRef = useRef<Map<string, any>>(new Map());
+    const optimisticMessageSequenceRef = useRef(0);
 
     const effectiveUserId = currentUserId || user?.id;
 
@@ -260,20 +262,19 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
             const data = await api.getMessages(activeConversationId);
             if (data) {
                 setHasMoreMessages(data.length === 50);
-                setMessages(data.map((m: any) => ({
-                    id: m.id,
-                    content: m.content,
-                    senderId: m.sender_id,
-                    createdAt: m.created_at,
-                    type: m.type,
-                    mediaUrl: m.media_url,
+                const serverMessages = data.map((m: any) => ({
+                    id: m.id, content: m.content, senderId: m.sender_id,
+                    createdAt: m.created_at, type: m.type, mediaUrl: m.media_url,
+                    deliveryStatus: 'sent',
                     sender: {
                         id: m.sender?.id || m.sender_id,
                         name: m.sender?.student_profile?.display_name || m.sender?.full_name || 'User',
-                        avatarUrl: m.sender?.avatar_url,
-                        role: m.sender?.role
+                        avatarUrl: m.sender?.avatar_url, role: m.sender?.role
                     }
-                })));
+                }));
+                const pendingMessages = Array.from(outgoingMessagesRef.current.values());
+                const serverIds = new Set(serverMessages.map((message: any) => message.id));
+                setMessages([...serverMessages, ...pendingMessages.filter(message => !serverIds.has(message.id))]);
                 const room = conversations.find(c => c.id === activeConversationId);
                 if (room) setActiveRoomDetails(room);
             }
@@ -348,7 +349,19 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                     avatarUrl: data.sender?.avatar_url, role: data.sender?.role
                 }
             };
-            setMessages(prev => prev.some(m => m.id === newMsg.id) ? prev : [...prev, newMsg]);
+            const pendingEntry = Array.from(outgoingMessagesRef.current.entries()).find(([, pending]) =>
+                pending.senderId === newMsg.senderId && pending.content === newMsg.content &&
+                pending.type === newMsg.type && pending.deliveryStatus === 'sending'
+            );
+            if (pendingEntry) {
+                outgoingMessagesRef.current.delete(pendingEntry[0]);
+                newMsg.deliveryStatus = 'sent';
+            }
+            setMessages(prev => {
+                if (prev.some(message => message.id === newMsg.id)) return prev;
+                if (pendingEntry) return prev.map(message => message.id === pendingEntry[0] ? newMsg : message);
+                return [...prev, newMsg];
+            });
             api.markRoomAsRead(activeConversationId).catch(() => {});
         };
 
@@ -429,64 +442,66 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
 
     const handleSendMessage = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!effectiveUserId) return;
-        if (!inputText.trim() && pendingAttachments.length === 0) return;
-
+        if (!effectiveUserId || (!inputText.trim() && pendingAttachments.length === 0)) return;
         let roomId = activeConversationId;
-        let wasPending = false;
         if (!roomId && pendingTargetUserId) {
             try {
                 const room = await api.getOrCreateDirectChat(pendingTargetUserId, resolvedSchoolId);
                 roomId = room.id;
-                wasPending = true;
                 setActiveConversationId(room.id);
                 if (socket) socket.emit('join-chat-room', room.id);
-            } catch (err: any) {
-                toast.error(err?.message || 'Could not start chat');
-                return;
-            }
+            } catch (err: any) { toast.error(err?.message || 'Could not start chat'); return; }
         }
         if (!roomId) return;
-
         const text = inputText.trim();
         const attachments = [...pendingAttachments];
         attachments.forEach(att => URL.revokeObjectURL(att.previewUrl));
         setInputText('');
         setPendingAttachments([]);
         setShowEmojiPicker(false);
-        setIsUploading(true);
-
+        setIsUploading(attachments.length > 0);
         if (socket) socket.emit('typing', { roomId, userId: effectiveUserId, isTyping: false });
-
-        try {
-            if (text) {
-                await api.sendMessage({ conversation_id: roomId, sender_id: effectiveUserId, content: text, type: 'text' });
+        const sender = {
+            id: effectiveUserId,
+            name: profile?.full_name || user?.full_name || user?.user_metadata?.full_name || 'You',
+            avatarUrl: profile?.avatar_url || user?.avatar_url || user?.user_metadata?.avatar_url,
+            role: user?.role
+        };
+        const sendOne = async (messageContent: string, type: string, mediaUrl?: string) => {
+            const optimisticId = 'optimistic-' + Date.now() + '-' + (++optimisticMessageSequenceRef.current);
+            const optimisticMessage = { id: optimisticId, content: messageContent, senderId: effectiveUserId, createdAt: new Date().toISOString(), type, mediaUrl, sender, deliveryStatus: 'sending' };
+            outgoingMessagesRef.current.set(optimisticId, optimisticMessage);
+            setMessages(prev => [...prev, optimisticMessage]);
+            requestAnimationFrame(() => messageScrollRef.current?.scrollTo({ top: messageScrollRef.current.scrollHeight, behavior: 'smooth' }));
+            try {
+                const saved: any = await api.sendMessage({ conversation_id: roomId, sender_id: effectiveUserId, content: messageContent, type, media_url: mediaUrl });
+                outgoingMessagesRef.current.delete(optimisticId);
+                const confirmed = saved?.id ? {
+                    id: saved.id, content: saved.content ?? messageContent, senderId: saved.sender_id || effectiveUserId,
+                    createdAt: saved.created_at || optimisticMessage.createdAt, type: saved.type || type, mediaUrl: saved.media_url || mediaUrl,
+                    sender: { id: saved.sender?.id || effectiveUserId, name: saved.sender?.student_profile?.display_name || saved.sender?.full_name || sender.name, avatarUrl: saved.sender?.avatar_url || sender.avatarUrl, role: saved.sender?.role || sender.role },
+                    deliveryStatus: 'sent'
+                } : { ...optimisticMessage, deliveryStatus: 'sent' };
+                setMessages(prev => {
+                    if (prev.some(message => message.id === confirmed.id)) return prev.filter(message => message.id !== optimisticId);
+                    return prev.map(message => message.id === optimisticId ? confirmed : message);
+                });
+            } catch (error) {
+                outgoingMessagesRef.current.set(optimisticId, { ...optimisticMessage, deliveryStatus: 'failed' });
+                setMessages(prev => prev.map(message => message.id === optimisticId ? { ...message, deliveryStatus: 'failed' } : message));
+                throw error;
             }
+        };
+        try {
+            if (text) await sendOne(text, 'text');
             for (const att of attachments) {
                 const uploadResult: any = await api.uploadFile(att.file);
                 const publicUrl = uploadResult.publicUrl || uploadResult.url;
-                if (!publicUrl) { toast.error(`Failed to upload ${att.file.name}`); continue; }
-                await api.sendMessage({ conversation_id: roomId, sender_id: effectiveUserId, content: att.file.name, type: att.type, media_url: publicUrl });
+                if (!publicUrl) { toast.error('Failed to upload ' + att.file.name); continue; }
+                await sendOne(att.file.name, att.type, publicUrl);
             }
-            if (wasPending && roomId) {
-                const fresh = await api.getMessages(roomId);
-                if (fresh) {
-                    setMessages(fresh.map((m: any) => ({
-                        id: m.id, content: m.content, senderId: m.sender_id,
-                        createdAt: m.created_at, type: m.type, mediaUrl: m.media_url,
-                        sender: {
-                            id: m.sender?.id || m.sender_id,
-                            name: m.sender?.student_profile?.display_name || m.sender?.full_name || 'User',
-                            avatarUrl: m.sender?.avatar_url, role: m.sender?.role
-                        }
-                    })));
-                }
-            }
-        } catch (err: any) {
-            toast.error(`Error: ${err.message}`);
-        } finally {
-            setIsUploading(false);
-        }
+        } catch (err: any) { toast.error('Message not sent: ' + (err?.message || 'Please try again.')); }
+        finally { setIsUploading(false); }
     };
 
     const filteredConversations = conversations.filter(c =>
@@ -666,7 +681,13 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                     )}
 
                                                     {/* Message row */}
-                                                    <div className={`flex ${isMe ? 'justify-end' : 'justify-start'} items-end gap-2 ${first && idx > 0 && !showDate ? 'mt-3' : ''}`}>
+                                                    <motion.div
+                                                        layout="position"
+                                                        initial={{ opacity: 0, y: 14, scale: 0.96 }}
+                                                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                        transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.72 }}
+                                                        className={`flex ${isMe ? 'justify-end' : 'justify-start'} items-end gap-2 ${first && idx > 0 && !showDate ? 'mt-3' : ''}`}
+                                                    >
                                                         {/* Left avatar — only for received, only on last in group */}
                                                         {!isMe && (
                                                             <div className="w-7 flex-shrink-0 self-end mb-0.5">
@@ -714,11 +735,11 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                                     <span className="text-[10px] text-gray-400">
                                                                         {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                                     </span>
-                                                                    {isMe && <CheckCircleIcon className="w-3 h-3 text-gray-400" />}
+                                                                    {isMe && (msg.deliveryStatus === 'sending' ? <span className="text-[9px] text-gray-400">Sending</span> : msg.deliveryStatus === 'failed' ? <span className="text-[9px] text-red-500">Not sent</span> : <CheckCircleIcon className="w-3 h-3 text-gray-400" />)}
                                                                 </div>
                                                             )}
                                                         </div>
-                                                    </div>
+                                                    </motion.div>
                                                 </React.Fragment>
                                             );
                                         })}
