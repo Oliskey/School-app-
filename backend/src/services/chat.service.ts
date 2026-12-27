@@ -92,14 +92,21 @@ export class ChatService {
         }));
     }
 
-    async getChatMessages(roomId: string, schoolId?: string) {
+    async getChatMessages(roomId: string, schoolId?: string, before?: Date) {
+        // Fetch only the newest page. Older history is loaded on demand by the
+        // client, so large conversations do not delay opening the chat.
         const messages = await prisma.chatMessage.findMany({
-            where: { room_id: roomId, is_deleted: false },
-            orderBy: { created_at: 'asc' }
+            where: {
+                room_id: roomId,
+                is_deleted: false,
+                ...(before ? { created_at: { lt: before } } : {})
+            },
+            orderBy: { created_at: 'desc' },
+            take: 50
         });
         // Same required-relation hazard as getChatRooms — see loadChatUserDirectory.
         const directory = await this.loadChatUserDirectory(messages.map(m => m.sender_id), schoolId);
-        return messages.map(m => ({ ...m, sender: directory.get(m.sender_id) ?? null }));
+        return messages.reverse().map(m => ({ ...m, sender: directory.get(m.sender_id) ?? null }));
     }
 
     async sendMessage(roomId: string, senderId: string, content: string, type: string = 'text', mediaUrl?: string) {
