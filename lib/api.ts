@@ -2660,6 +2660,10 @@ class ExpressApiClient {
         return this.post('/chat/direct', { targetUserId, schoolId });
     }
 
+    async updateChatRoomPreferences(roomId: string, preferences: { pinned?: boolean; archived?: boolean; mutedUntil?: string | null }): Promise<any> {
+        return this.patch(`/chat/rooms/${encodeURIComponent(roomId)}/preferences`, preferences);
+    }
+
     async toggleChatMessageReaction(roomId: string, messageId: string, emoji: string): Promise<any> {
         return this.post(`/chat/rooms/${encodeURIComponent(roomId)}/messages/${encodeURIComponent(messageId)}/reactions`, { emoji });
     }
