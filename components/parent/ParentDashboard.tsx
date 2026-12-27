@@ -809,7 +809,8 @@ const ParentDashboard: React.FC<ParentDashboardProps> = ({ onLogout, setIsHomePa
             hideHeader={hideBottomNav && view !== 'chat'}
             hidePadding={isFullScreen}
             hideBottomNav={hideBottomNav}
-        >
+        
+      hideDemoBanner={view === 'chat'}>
             <div key={`${view}-${version}`} className="w-full h-full flex flex-col">
                 <div className="absolute top-0 right-0 p-4 z-30 pointer-events-none">
                     <div className="pointer-events-auto">
