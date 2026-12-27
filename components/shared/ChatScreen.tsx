@@ -162,7 +162,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const [conversations, setConversations]               = useState<any[]>([]);
     const [loadingConversations, setLoadingConversations] = useState(true);
     const [searchQuery, setSearchQuery]                   = useState('');
-    const [chatFilter, setChatFilter] = useState<'all' | 'unread' | 'groups'>('all');
+    const [chatFilter, setChatFilter] = useState<'all' | 'unread' | 'groups' | 'archived'>('all');
     const [chatMenuId, setChatMenuId] = useState<string | null>(null);
     const [showGroupManager, setShowGroupManager] = useState(false);
     const [groupDirectory, setGroupDirectory] = useState<any[]>([]);
@@ -877,11 +877,13 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const filteredConversations = conversations.filter(c => {
         const matchesSearch = c.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
             c.lastMessage?.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesFilter = chatFilter === 'all' ||
-            (chatFilter === 'unread' && c.unreadCount > 0) ||
-            (chatFilter === 'groups' && c.isGroup);
-        return matchesSearch && matchesFilter && !c.archivedAt;
-    });
+        const matchesFilter = chatFilter === 'all'
+            ? !c.archivedAt
+            : chatFilter === 'archived'
+                ? Boolean(c.archivedAt)
+                : !c.archivedAt && (chatFilter === 'unread' ? c.unreadCount > 0 : c.isGroup);
+        return matchesSearch && matchesFilter;
+    }).sort((a, b) => Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)));
 
     const hasTarget    = !!activeConversationId || isPendingChat || !!forceChatPanel;
     const showSidebar  = !hasTarget && !isMobileView;
@@ -912,7 +914,8 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                             {([
                                 ['all', 'All'],
                                 ['unread', 'Unread'],
-                                ['groups', 'Groups']
+                                ['groups', 'Groups'],
+                                ['archived', 'Archived']
                             ] as const).map(([filter, label]) => (
                                 <button
                                     key={filter}
@@ -967,7 +970,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                     {chatMenuId === conv.id && (
                                         <div className="absolute right-0 top-10 z-40 w-44 rounded-xl border border-gray-100 bg-white p-1 shadow-xl">
                                             <button type="button" onClick={() => updateChatPreference(conv, { pinned: !conv.isPinned })} className="w-full rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50">{conv.isPinned ? 'Unpin chat' : 'Pin chat'}</button>
-                                            <button type="button" onClick={() => updateChatPreference(conv, { archived: true })} className="w-full rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50">Archive chat</button>
+                                            <button type="button" onClick={() => updateChatPreference(conv, { archived: !conv.archivedAt })} className="w-full rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50">{conv.archivedAt ? 'Restore chat' : 'Archive chat'}</button>
                                             <button type="button" onClick={() => updateChatPreference(conv, { mutedUntil: conv.mutedUntil ? null : new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString() })} className="w-full rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50">{conv.mutedUntil ? 'Unmute chat' : 'Mute for 8 hours'}</button>
                                             <button type="button" onClick={() => { api.markChatRoomAsUnread(conv.id).then(() => { setChatMenuId(null); toast.success('Marked as unread.'); }).catch((error: any) => toast.error(error?.message || 'Could not mark unread.')); }} className="w-full rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50">Mark as unread</button>
                                         </div>
