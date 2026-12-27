@@ -250,3 +250,32 @@ export const removeGroupMember = async (req: AuthRequest, res: Response) => {
         res.status(status).json({ message: error?.message || 'Could not remove group member' });
     }
 };
+
+ 
+export const editChatMessage = async (req: AuthRequest, res: Response) => {
+    try {
+        const userId = req.user?.id;
+        const { roomId, messageId } = req.params;
+        const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!(await isRoomParticipant(roomId, userId)) || !content) return res.status(400).json({ message: 'A valid message and room membership are required' });
+        if (content.length > 10000) return res.status(400).json({ message: 'Message is too long' });
+        const message = await chatService.editMessage(roomId, messageId, userId, content);
+        res.json(message);
+    } catch (error: any) {
+        res.status(/cannot edit|not found/.test(error?.message || '') ? 403 : 400).json({ message: error?.message || 'Could not edit message' });
+    }
+};
+
+export const deleteChatMessageForEveryone = async (req: AuthRequest, res: Response) => {
+    try {
+        const userId = req.user?.id;
+        const { roomId, messageId } = req.params;
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!(await isRoomParticipant(roomId, userId))) return res.status(403).json({ message: 'You are not a participant in this conversation' });
+        const result = await chatService.deleteMessageForEveryone(roomId, messageId, userId);
+        res.json({ success: true, message: result });
+    } catch (error: any) {
+        res.status(403).json({ message: error?.message || 'Could not delete message' });
+    }
+};
