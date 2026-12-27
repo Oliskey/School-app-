@@ -455,6 +455,20 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         }, 1500);
     };
 
+    const copyMessage = async (message: any) => {
+        const value = String(message.content || message.mediaUrl || '').trim();
+        if (!value) {
+            toast.error('There is nothing to copy.');
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(value);
+            toast.success('Message copied');
+        } catch {
+            toast.error('Could not copy this message on this device.');
+        }
+    };
+
     const retryFailedMessage = async (message: any) => {
         if (!activeConversationId || !effectiveUserId || message.deliveryStatus !== 'failed') return;
         const retrying = { ...message, deliveryStatus: 'sending' };
@@ -776,6 +790,15 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                                 )}
                                                                 {msg.content && <span>{msg.content}</span>}
                                                             </div>
+
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => copyMessage(msg)}
+                                                                className="mt-0.5 px-1 text-[10px] font-medium text-gray-400 hover:text-indigo-600 active:text-indigo-700"
+                                                                aria-label="Copy message"
+                                                            >
+                                                                Copy
+                                                            </button>
 
                                                             {/* Timestamp — only on last in group */}
                                                             {last && (
