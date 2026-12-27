@@ -5,6 +5,7 @@ import {
     sendMessage,
     markRoomAsRead,
     markRoomAsUnread,
+    updateChatRoomPreferences,
     getUnreadCount,
     getChatContacts,
     getRoleContacts,
@@ -33,6 +34,7 @@ router.post('/rooms/:roomId/messages/:messageId/reactions', toggleChatMessageRea
 router.patch('/rooms/:roomId/messages/:messageId/pin', setChatMessagePinned);
 router.post('/rooms/:roomId/read', markRoomAsRead);
 router.post('/rooms/:roomId/unread', markRoomAsUnread);
+router.patch('/rooms/:roomId/preferences', updateChatRoomPreferences);
 router.post('/rooms/group', createGroupChat);
 router.post('/rooms/:roomId/members', addGroupMembers);
 router.delete('/rooms/:roomId/members/:memberId', removeGroupMember);
