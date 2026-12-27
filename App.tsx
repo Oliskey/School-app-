@@ -364,7 +364,7 @@ const App: React.FC = () => {
       {isInitializing ? (
         <PremiumLoader message={initMessage} fullScreen={true} />
       ) : (
-        <div className="font-sans w-full min-h-screen bg-[#F0F2F5] flex flex-col overflow-x-hidden">
+        <div className="font-sans w-full min-h-screen bg-white flex flex-col overflow-x-hidden">
           <div className="relative w-full flex-1 flex flex-col overflow-x-hidden">
             <ErrorBoundary>
               <Suspense fallback={<LoadingScreen />}>

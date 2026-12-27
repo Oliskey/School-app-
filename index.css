@@ -5,7 +5,7 @@
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
   overscroll-behavior: none;
-  background-color: #f0f2f5;
+  background-color: #ffffff;
   color: #1f2937;
 }
 
@@ -467,4 +467,14 @@ html.glass .bg-white.rounded-\[2rem\]:not(.liquid-glass):not(.liquid-glass-solid
 
 .animate-fade-in-up {
   animation: slideInUp 0.5s ease-out forwards;
+}
+
+/* OLISKEY FRONTEND SURFACE REFINEMENT
+   Keep page canvases calm and consistent. Use white for the app surface;
+   use borders and spacing (not large grey blocks) to separate content.
+   This targets full-screen page shells only, not small badges or controls.
+*/
+body { background-color: #ffffff; }
+:where(div.flex.flex-col.h-full.bg-gray-50, div.flex.flex-col.h-full.bg-gray-100) {
+  background-color: #ffffff !important;
 }

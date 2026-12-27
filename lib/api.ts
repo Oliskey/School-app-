@@ -2643,12 +2643,13 @@ class ExpressApiClient {
         return this.get('/forum/data');
     }
 
-    async getChatRoomMessages(roomId: string | number): Promise<any[]> {
-        return this.get(`/chat/rooms/${roomId}/messages`);
+    async getChatRoomMessages(roomId: string | number, before?: string): Promise<any[]> {
+        const query = before ? `?before=${encodeURIComponent(before)}` : '';
+        return this.get(`/chat/rooms/${roomId}/messages${query}`);
     }
 
-    async getMessages(roomId: string | number): Promise<any[]> {
-        return this.getChatRoomMessages(roomId);
+    async getMessages(roomId: string | number, before?: string): Promise<any[]> {
+        return this.getChatRoomMessages(roomId, before);
     }
 
     async sendChatMessage(roomId: string, content: string, type: string = 'text'): Promise<any> {
@@ -2657,6 +2658,38 @@ class ExpressApiClient {
 
     async getOrCreateDirectChat(targetUserId: string, schoolId?: string): Promise<any> {
         return this.post('/chat/direct', { targetUserId, schoolId });
+    }
+
+    async markChatRoomAsUnread(roomId: string): Promise<any> {
+        return this.post(`/chat/rooms/${encodeURIComponent(roomId)}/unread`, {});
+    }
+
+    async updateChatRoomPreferences(roomId: string, preferences: { pinned?: boolean; archived?: boolean; mutedUntil?: string | null }): Promise<any> {
+        return this.patch(`/chat/rooms/${encodeURIComponent(roomId)}/preferences`, preferences);
+    }
+
+    async toggleChatMessageReaction(roomId: string, messageId: string, emoji: string): Promise<any> {
+        return this.post(`/chat/rooms/${encodeURIComponent(roomId)}/messages/${encodeURIComponent(messageId)}/reactions`, { emoji });
+    }
+
+    async setChatMessagePinned(roomId: string, messageId: string, pinned: boolean): Promise<any> {
+        return this.patch(`/chat/rooms/${encodeURIComponent(roomId)}/messages/${encodeURIComponent(messageId)}/pin`, { pinned });
+    }
+
+    async editChatMessage(roomId: string, messageId: string, content: string): Promise<any> {
+        return this.patch(`/chat/rooms/${encodeURIComponent(roomId)}/messages/${encodeURIComponent(messageId)}`, { content });
+    }
+
+    async deleteChatMessageForEveryone(roomId: string, messageId: string): Promise<any> {
+        return this.delete(`/chat/rooms/${encodeURIComponent(roomId)}/messages/${encodeURIComponent(messageId)}`);
+    }
+
+    async addGroupMembers(roomId: string, memberIds: string[]): Promise<any> {
+        return this.post(`/chat/rooms/${encodeURIComponent(roomId)}/members`, { memberIds });
+    }
+
+    async removeGroupMember(roomId: string, memberId: string): Promise<any> {
+        return this.delete(`/chat/rooms/${encodeURIComponent(roomId)}/members/${encodeURIComponent(memberId)}`);
     }
 
     async createGroupChat(name: string, memberIds: string[]): Promise<any> {
@@ -2671,6 +2704,10 @@ class ExpressApiClient {
             mediaUrl: data.media_url || data.mediaUrl
         };
         return this.post(`/chat/rooms/${roomId}/messages`, payload);
+    }
+
+    async markRoomAsUnread(roomId: string): Promise<void> {
+        return this.post(`/chat/rooms/${roomId}/unread`, {});
     }
 
     async markRoomAsRead(roomId: string): Promise<void> {

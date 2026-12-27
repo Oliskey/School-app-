@@ -158,3 +158,8 @@ export async function recordStudentPayment(data: any): Promise<any> {
 export async function createLessonNote(data: any): Promise<any> {
     return createLessonPlan(data);
 }
+
+/** Clear shared API response caches after changing the active branch. */
+export function invalidateCache(): void {
+    apiCore.invalidateCache();
+}

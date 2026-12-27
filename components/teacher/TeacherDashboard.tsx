@@ -323,7 +323,9 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onLogout, setIsHome
     learningHub: (props: any) => <TeacherLearningHubScreen {...props} teacherId={teacherId || ''} />,
     learningHubResource: LearningHubResourceViewer,
     cbtScores: CBTScoresScreen,
-    cbtManagement: (props: any) => <CBTManagementScreen {...props} schoolId={effectiveSchoolId} />,
+    // Keep the screen component type stable; the dashboard re-renders often.
+    // An inline wrapper here remounted CBT on every parent render and reset its task state.
+    cbtManagement: CBTManagementScreen,
     addStudent: AddStudentScreen,
     quizBuilder: (props: any) => <QuizBuilderScreen {...props} teacherId={teacherId || ''} onClose={handleBack} />,
     classGradebook: (props: any) => <ClassGradebookScreen {...props} teacherId={teacherId || ''} handleBack={handleBack} />,
@@ -392,8 +394,8 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onLogout, setIsHome
 
   if (profileError && !teacherId) {
     return (
-        <div className="flex flex-col items-center justify-center h-screen p-6 text-center bg-gray-50">
-            <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full">
+        <div className="flex flex-col items-center justify-center h-screen p-6 text-center bg-white">
+            <div className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm max-w-md w-full">
                 <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
                     <span className="text-3xl">👨‍🏫</span>
                 </div>
@@ -423,10 +425,11 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onLogout, setIsHome
       scrollKey={scrollKey}
       activeScreen={activeBottomNav}
       setActiveScreen={handleBottomNavClick}
-      hideHeader={hideBottomNav}
+      hideHeader={hideBottomNav && view !== 'chat'}
       hidePadding={isFullScreen}
       hideBottomNav={hideBottomNav}
-    >
+    
+      hideDemoBanner={view === 'chat'}>
       <div key={`${view}-${version}`} className="w-full h-full">
         <ErrorBoundary
           key={view}

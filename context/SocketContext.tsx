@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 // Type-only: erased at compile time, so it adds nothing to the bundle.
 import type { Socket } from 'socket.io-client';
 import { useQueryClient } from '@tanstack/react-query';
@@ -18,6 +18,7 @@ import { useLowDataMode } from '../lib/lowDataMode';
 export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
   const socketRef = useRef<Socket | null>(null);
+  const [socketInstance, setSocketInstance] = useState<Socket | null>(null);
   const queryClient = useQueryClient();
   const lowData = useLowDataMode();
 
@@ -63,6 +64,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       });
 
       socketRef.current = socket;
+      setSocketInstance(socket);
 
       socket.on('connect', () => {
         console.log('🔌 Connected to real-time server');
@@ -328,11 +330,12 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       cancelled = true;
       socket?.disconnect();
       socketRef.current = null;
+      setSocketInstance(null);
     };
-  }, [user?.school_id, queryClient, lowData]);
+  }, [user?.id, user?.school_id, queryClient, lowData]);
 
   return (
-    <SocketContext.Provider value={{ socket: socketRef.current }}>
+    <SocketContext.Provider value={{ socket: socketInstance }}>
       {children}
     </SocketContext.Provider>
   );

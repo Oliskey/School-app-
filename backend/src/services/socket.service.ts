@@ -29,6 +29,9 @@ const SOCKET_CORS_OPTIONS = (!IS_PROD || process.env.ENABLE_CORS === 'true')
 
 export class SocketService {
   private static io: SocketIOServer | null = null;
+  // Presence is tracked per authenticated user and school. Multiple tabs/devices
+  // keep a user online until their last socket disconnects.
+  private static onlineSockets = new Map<string, Map<string, Set<string>>>();
 
   static init(server: HTTPServer) {
     this.io = new SocketIOServer(server, {
@@ -110,8 +113,22 @@ export class SocketService {
       // from the client argument — otherwise any connected socket could join
       // another school's room just by passing its id.
       socket.on('join-school', () => {
-        socket.join(`school:${authedUser.schoolId}`);
+        const schoolRoom = `school:${authedUser.schoolId}`;
+        socket.join(schoolRoom);
+        let schoolUsers = this.onlineSockets.get(authedUser.schoolId);
+        if (!schoolUsers) { schoolUsers = new Map(); this.onlineSockets.set(authedUser.schoolId, schoolUsers); }
+        let userSockets = schoolUsers.get(authedUser.id);
+        const wasOffline = !userSockets || userSockets.size === 0;
+        if (!userSockets) { userSockets = new Set(); schoolUsers.set(authedUser.id, userSockets); }
+        userSockets.add(socket.id);
+        if (wasOffline) socket.to(schoolRoom).emit('user:presence', { userId: authedUser.id, isOnline: true });
+        socket.emit('user:presence_snapshot', { userIds: Array.from(schoolUsers.entries()).filter(([, ids]) => ids.size > 0).map(([id]) => id) });
         console.log(`🏫 Socket ${socket.id} joined school: ${authedUser.schoolId}`);
+      });
+
+      socket.on('get-online-users', () => {
+        const schoolUsers = this.onlineSockets.get(authedUser.schoolId);
+        socket.emit('user:presence_snapshot', { userIds: Array.from(schoolUsers?.entries() || []).filter(([, ids]) => ids.size > 0).map(([id]) => id) });
       });
 
       // Chat room management — client emits this when opening a conversation.
@@ -147,7 +164,17 @@ export class SocketService {
       // id, never a client-supplied value, so a socket can't spoof someone
       // else's typing indicator in a room it's joined.
       socket.on('typing', ({ roomId, isTyping }: { roomId: string; isTyping: boolean }) => {
-        socket.to(`chat:room:${roomId}`).emit('user:typing', { userId: authedUser.id, isTyping });
+        // A socket must have passed join-chat-room membership checks before it
+        // can publish anything into that conversation. Do not trust a client-
+        // supplied room id for typing events.
+        if (!roomId || !socket.rooms.has(`chat:room:${roomId}`)) return;
+        socket.to(`chat:room:${roomId}`).emit('user:typing', { userId: authedUser.id, isTyping: Boolean(isTyping) });
+      });
+
+      // Only members who have joined this room can announce recording status.
+      socket.on('recording', ({ roomId, isRecording }: { roomId: string; isRecording: boolean }) => {
+        if (!roomId || !socket.rooms.has(`chat:room:${roomId}`)) return;
+        socket.to(`chat:room:${roomId}`).emit('user:recording', { roomId, userId: authedUser.id, isRecording: Boolean(isRecording) });
       });
 
       // User identity binding — lets backend target a specific user's socket.
@@ -164,6 +191,14 @@ export class SocketService {
       });
 
       socket.on('disconnect', () => {
+        const schoolUsers = this.onlineSockets.get(authedUser.schoolId);
+        const userSockets = schoolUsers?.get(authedUser.id);
+        userSockets?.delete(socket.id);
+        if (userSockets && userSockets.size === 0) {
+          schoolUsers?.delete(authedUser.id);
+          this.io?.to(`school:${authedUser.schoolId}`).emit('user:presence', { userId: authedUser.id, isOnline: false });
+        }
+        if (schoolUsers?.size === 0) this.onlineSockets.delete(authedUser.schoolId);
         console.log(`🔌 Socket disconnected: ${socket.id}`);
       });
     });

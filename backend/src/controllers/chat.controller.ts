@@ -41,7 +41,11 @@ export const getChatMessages = async (req: AuthRequest, res: Response) => {
         if (!(await isRoomParticipant(roomId as string, userId))) {
             return res.status(403).json({ message: 'You are not a participant in this conversation' });
         }
-        const messages = await chatService.getChatMessages(roomId as string, resolveSchoolId(req));
+        const before = typeof req.query.before === 'string' ? new Date(req.query.before) : undefined;
+        if (before && Number.isNaN(before.getTime())) {
+            return res.status(400).json({ message: 'Invalid message cursor' });
+        }
+        const messages = await chatService.getChatMessages(roomId as string, resolveSchoolId(req), before);
         res.json(messages);
     } catch (error: any) {
         sendError(res, error, 'chat.controller.ts');
@@ -69,7 +73,51 @@ export const markRoomAsRead = async (req: AuthRequest, res: Response) => {
         const { roomId } = req.params;
         const userId = req.user?.id;
         if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!(await isRoomParticipant(roomId as string, userId))) {
+            return res.status(403).json({ message: 'You are not a participant in this conversation' });
+        }
         await chatService.markRoomAsRead(roomId as string, userId);
+        res.json({ success: true });
+    } catch (error: any) {
+        sendError(res, error, 'chat.controller.ts');
+    }
+};
+
+export const updateChatRoomPreferences = async (req: AuthRequest, res: Response) => {
+    try {
+        const roomId = String(req.params.roomId || '');
+        const userId = req.user?.id;
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!(await isRoomParticipant(roomId, userId))) {
+            return res.status(403).json({ message: 'You are not a participant in this conversation' });
+        }
+        const body = req.body || {};
+        const input: { pinned?: boolean; archived?: boolean; mutedUntil?: Date | null } = {};
+        if (typeof body.pinned === 'boolean') input.pinned = body.pinned;
+        if (typeof body.archived === 'boolean') input.archived = body.archived;
+        if (body.mutedUntil === null) input.mutedUntil = null;
+        else if (typeof body.mutedUntil === 'string') {
+            const date = new Date(body.mutedUntil);
+            if (Number.isNaN(date.getTime())) return res.status(400).json({ message: 'Invalid mute expiry time' });
+            input.mutedUntil = date;
+        }
+        if (!Object.keys(input).length) return res.status(400).json({ message: 'No valid chat preference was provided' });
+        const result = await chatService.updateChatRoomPreferences(roomId, userId, input);
+        res.json(result);
+    } catch (error: any) {
+        sendError(res, error, 'chat.controller.ts');
+    }
+};
+
+export const markRoomAsUnread = async (req: AuthRequest, res: Response) => {
+    try {
+        const roomId = String(req.params.roomId || '');
+        const userId = req.user?.id;
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!(await isRoomParticipant(roomId, userId))) {
+            return res.status(403).json({ message: 'You are not a participant in this conversation' });
+        }
+        await chatService.markRoomAsUnread(roomId, userId);
         res.json({ success: true });
     } catch (error: any) {
         sendError(res, error, 'chat.controller.ts');
@@ -211,5 +259,97 @@ export const createGroupChat = async (req: AuthRequest, res: Response) => {
         res.json(room);
     } catch (error: any) {
         sendError(res, error, 'chat.controller.ts');
+    }
+};
+ 
+export const addGroupMembers = async (req: AuthRequest, res: Response) => {
+    try {
+        const actorId = req.user?.id;
+        const roomId = String(req.params.roomId || '');
+        const { memberIds } = req.body;
+        if (!actorId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!Array.isArray(memberIds) || !memberIds.length) return res.status(400).json({ message: 'memberIds is required' });
+        const branchCheck = await assertSameBranch(req, memberIds);
+        if (!branchCheck.ok) return res.status(403).json({ message: branchCheck.message });
+        const members = await chatService.addGroupMembers(roomId, actorId, memberIds);
+        res.json({ success: true, members });
+    } catch (error: any) {
+        const status = /Only group admins/.test(error?.message) ? 403 : /not available|branch/.test(error?.message) ? 403 : /not found/.test(error?.message) ? 404 : 400;
+        res.status(status).json({ message: error?.message || 'Could not add group members' });
+    }
+};
+
+export const removeGroupMember = async (req: AuthRequest, res: Response) => {
+    try {
+        const actorId = req.user?.id;
+        const roomId = String(req.params.roomId || '');
+        const memberId = String(req.params.memberId || '');
+        if (!actorId) return res.status(401).json({ message: 'Unauthorized' });
+        const result = await chatService.removeGroupMember(roomId, actorId, memberId);
+        res.json(result);
+    } catch (error: any) {
+        const status = /Only group admins/.test(error?.message) ? 403 : /not found/.test(error?.message) ? 404 : 400;
+        res.status(status).json({ message: error?.message || 'Could not remove group member' });
+    }
+};
+
+ 
+export const toggleChatMessageReaction = async (req: AuthRequest, res: Response) => {
+    try {
+        const userId = req.user?.id;
+        const roomId = String(req.params.roomId || '');
+        const messageId = String(req.params.messageId || '');
+        const emoji = typeof req.body?.emoji === 'string' ? req.body.emoji : '';
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!(await isRoomParticipant(roomId, userId))) return res.status(403).json({ message: 'You are not a participant in this conversation' });
+        const result = await chatService.toggleMessageReaction(roomId, messageId, userId, emoji);
+        res.json(result);
+    } catch (error: any) {
+        res.status(/not found/.test(error?.message || '') ? 404 : 400).json({ message: error?.message || 'Could not update reaction' });
+    }
+};
+
+export const setChatMessagePinned = async (req: AuthRequest, res: Response) => {
+    try {
+        const userId = req.user?.id;
+        const roomId = String(req.params.roomId || '');
+        const messageId = String(req.params.messageId || '');
+        const pinned = req.body?.pinned === true;
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!(await isRoomParticipant(roomId, userId))) return res.status(403).json({ message: 'You are not a participant in this conversation' });
+        const result = await chatService.setMessagePinned(roomId, messageId, userId, pinned);
+        res.json(result);
+    } catch (error: any) {
+        res.status(/not found/.test(error?.message || '') ? 404 : 400).json({ message: error?.message || 'Could not update pinned message' });
+    }
+};
+
+export const editChatMessage = async (req: AuthRequest, res: Response) => {
+    try {
+        const userId = req.user?.id;
+        const roomId = String(req.params.roomId || '');
+        const messageId = String(req.params.messageId || '');
+        const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!(await isRoomParticipant(roomId, userId)) || !content) return res.status(400).json({ message: 'A valid message and room membership are required' });
+        if (content.length > 10000) return res.status(400).json({ message: 'Message is too long' });
+        const message = await chatService.editMessage(roomId, messageId, userId, content);
+        res.json(message);
+    } catch (error: any) {
+        res.status(/cannot edit|not found/.test(error?.message || '') ? 403 : 400).json({ message: error?.message || 'Could not edit message' });
+    }
+};
+
+export const deleteChatMessageForEveryone = async (req: AuthRequest, res: Response) => {
+    try {
+        const userId = req.user?.id;
+        const roomId = String(req.params.roomId || '');
+        const messageId = String(req.params.messageId || '');
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+        if (!(await isRoomParticipant(roomId, userId))) return res.status(403).json({ message: 'You are not a participant in this conversation' });
+        const result = await chatService.deleteMessageForEveryone(roomId, messageId, userId);
+        res.json({ success: true, message: result });
+    } catch (error: any) {
+        res.status(403).json({ message: error?.message || 'Could not delete message' });
     }
 };

@@ -100,7 +100,7 @@ const AddBranchAdminScreen: React.FC<AddBranchAdminScreenProps> = ({ forceUpdate
     };
 
     return (
-        <div className="flex flex-col h-full bg-gray-50">
+        <div className="flex flex-col h-full bg-white">
             <div className="p-4 bg-white border-b flex items-center gap-4">
                 <motion.button whileTap={{ scale: 0.9 }} onClick={handleBack} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
                     <ChevronLeftIcon className="w-6 h-6 text-gray-600" />

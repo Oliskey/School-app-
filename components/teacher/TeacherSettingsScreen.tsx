@@ -29,7 +29,6 @@ import EditTeacherProfileScreen from './EditTeacherProfileScreen';
 import TeacherNotificationSettingsScreen from './TeacherNotificationSettingsScreen';
 import TeacherSecurityScreen from './TeacherSecurityScreen';
 import ProfessionalDevelopmentScreen from './ProfessionalDevelopmentScreen';
-import CBTManagementScreen from './CBTManagementScreen';
 import { api } from '../../lib/api';
 import { useUserIdentity } from '../../lib/hooks/useUserIdentity';
 import { Copy } from 'lucide-react';
@@ -46,7 +45,7 @@ interface TeacherSettingsScreenProps {
     currentUserId?: string | null;
 }
 
-type SettingView = 'editTeacherProfile' | 'teacherNotificationSettings' | 'teacherSecurity' | 'professionalDevelopment' | 'cbtManagement' | 'dataUsage' | 'appearanceSettings' | null;
+type SettingView = 'editTeacherProfile' | 'teacherNotificationSettings' | 'teacherSecurity' | 'professionalDevelopment' | 'dataUsage' | 'appearanceSettings' | null;
 
 const SettingsPlaceholder: React.FC = () => (
     <div className="flex-col items-center justify-center h-full text-center text-gray-500 bg-[#F0F2F5] border-l border-gray-300/80 hidden md:flex">
@@ -118,6 +117,10 @@ const TeacherSettingsScreen: React.FC<TeacherSettingsScreenProps> = ({
             navigateTo('leaveRequest', 'My Leaves', { teacherId });
         } else if (id === 'payslips') {
             navigateTo('payslips', 'My Payslips', { teacherId });
+        } else if (id === 'cbtManagement') {
+            // Open CBT as its own dashboard route so Results/Back returns to CBT,
+            // rather than remounting Settings and losing the selected panel.
+            navigateTo('cbtManagement', 'CBT & Examination', { teacherId });
         } else if (id === 'appearanceSettings') {
             // Full page with the standard header, same as the admin's — not the
             // narrow inline column.
@@ -131,8 +134,6 @@ const TeacherSettingsScreen: React.FC<TeacherSettingsScreenProps> = ({
         switch (activeSetting) {
             case 'editTeacherProfile':
                 return <EditTeacherProfileScreen onProfileUpdate={refreshDashboardProfile} teacherId={teacherId} currentUser={currentUser || profile} />;
-            case 'cbtManagement':
-                return <CBTManagementScreen navigateTo={navigateTo} teacherId={teacherId} />;
             case 'professionalDevelopment':
                 return <ProfessionalDevelopmentScreen />;
             case 'teacherNotificationSettings':

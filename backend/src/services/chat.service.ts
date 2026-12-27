@@ -92,14 +92,21 @@ export class ChatService {
         }));
     }
 
-    async getChatMessages(roomId: string, schoolId?: string) {
+    async getChatMessages(roomId: string, schoolId?: string, before?: Date) {
+        // Fetch only the newest page. Older history is loaded on demand by the
+        // client, so large conversations do not delay opening the chat.
         const messages = await prisma.chatMessage.findMany({
-            where: { room_id: roomId, is_deleted: false },
-            orderBy: { created_at: 'asc' }
+            where: {
+                room_id: roomId,
+                is_deleted: false,
+                ...(before ? { created_at: { lt: before } } : {})
+            },
+            orderBy: { created_at: 'desc' },
+            take: 50
         });
         // Same required-relation hazard as getChatRooms — see loadChatUserDirectory.
         const directory = await this.loadChatUserDirectory(messages.map(m => m.sender_id), schoolId);
-        return messages.map(m => ({ ...m, sender: directory.get(m.sender_id) ?? null }));
+        return messages.reverse().map(m => ({ ...m, sender: directory.get(m.sender_id) ?? null }));
     }
 
     async sendMessage(roomId: string, senderId: string, content: string, type: string = 'text', mediaUrl?: string) {
@@ -165,11 +172,110 @@ export class ChatService {
         return message;
     }
 
-    async markRoomAsRead(roomId: string, userId: string) {
+    async editMessage(roomId: string, messageId: string, senderId: string, content: string) {
+        const message = await prisma.chatMessage.findFirst({ where: { id: messageId, room_id: roomId, sender_id: senderId, is_deleted: false } });
+        if (!message) throw new Error('Message not found or you cannot edit it');
+        if (message.created_at.getTime() < Date.now() - 15 * 60 * 1000) throw new Error('Messages can only be edited within 15 minutes');
+        const updated = await prisma.chatMessage.update({ where: { id: messageId }, data: { content: content.trim(), is_edited: true } });
+        SocketService.emitToRoom(roomId, 'chat:message_updated', updated);
+        return updated;
+    }
+
+    async deleteMessageForEveryone(roomId: string, messageId: string, senderId: string) {
+        const message = await prisma.chatMessage.findFirst({ where: { id: messageId, room_id: roomId, sender_id: senderId, is_deleted: false } });
+        if (!message) throw new Error('Message not found or you cannot delete it');
+        const updated = await prisma.chatMessage.update({ where: { id: messageId }, data: { is_deleted: true, content: 'This message was deleted' } });
+        SocketService.emitToRoom(roomId, 'chat:message_deleted', { id: messageId, room_id: roomId });
+        return updated;
+    }
+
+    async toggleMessageReaction(roomId: string, messageId: string, userId: string, emoji: string) {
+        const allowed = ['👍', '❤️', '😂', '😮', '😢', '🙏', '👏', '🎉'];
+        if (!allowed.includes(emoji)) throw new Error('This reaction is not supported');
+
+        const updated = await prisma.$transaction(async (tx) => {
+            const rows = await tx.$queryRaw<Array<{ reactions: unknown }>>`
+                SELECT reactions FROM "ChatMessage"
+                WHERE id = ${messageId} AND room_id = ${roomId} AND is_deleted = false
+                FOR UPDATE
+            `;
+            if (!rows.length) throw new Error('Message not found');
+            const raw = rows[0].reactions;
+            const current = Array.isArray(raw) ? raw as Array<{ userId: string; emoji: string }> : [];
+            const alreadyReacted = current.some(item => item.userId === userId && item.emoji === emoji);
+            const next = alreadyReacted
+                ? current.filter(item => !(item.userId === userId && item.emoji === emoji))
+                : [...current.filter(item => !(item.userId === userId && item.emoji === emoji)), { userId, emoji }];
+            await tx.$executeRaw`
+                UPDATE "ChatMessage" SET reactions = ${JSON.stringify(next)}::jsonb
+                WHERE id = ${messageId} AND room_id = ${roomId}
+            `;
+            return next;
+        });
+        SocketService.emitToRoom(roomId, 'chat:message_reactions_updated', { id: messageId, room_id: roomId, reactions: updated });
+        return { messageId, reactions: updated };
+    }
+
+    async setMessagePinned(roomId: string, messageId: string, userId: string, pinned: boolean) {
+        const message = await prisma.chatMessage.findFirst({
+            where: { id: messageId, room_id: roomId, is_deleted: false },
+            select: { id: true }
+        });
+        if (!message) throw new Error('Message not found');
+        const updated = await prisma.chatMessage.update({
+            where: { id: messageId },
+            data: {
+                is_pinned: pinned,
+                pinned_by: pinned ? userId : null,
+                pinned_at: pinned ? new Date() : null
+            }
+        });
+        const payload = { id: messageId, room_id: roomId, is_pinned: updated.is_pinned, pinned_by: updated.pinned_by, pinned_at: updated.pinned_at };
+        SocketService.emitToRoom(roomId, 'chat:message_pin_updated', payload);
+        return payload;
+    }
+
+    async updateChatRoomPreferences(roomId: string, userId: string, input: { pinned?: boolean; archived?: boolean; mutedUntil?: Date | null }) {
+        const participant = await prisma.chatParticipant.findUnique({
+            where: { room_id_user_id: { room_id: roomId, user_id: userId } }
+        });
+        if (!participant) throw new Error('Conversation not found');
+        const data: any = {};
+        if (typeof input.pinned === 'boolean') data.is_pinned = input.pinned;
+        if (typeof input.archived === 'boolean') data.archived_at = input.archived ? new Date() : null;
+        if (input.mutedUntil !== undefined) data.muted_until = input.mutedUntil;
+        const updated = await prisma.chatParticipant.update({
+            where: { room_id_user_id: { room_id: roomId, user_id: userId } },
+            data
+        });
+        return {
+            roomId,
+            is_pinned: updated.is_pinned,
+            archived_at: updated.archived_at,
+            muted_until: updated.muted_until
+        };
+    }
+
+    async markRoomAsUnread(roomId: string, userId: string) {
         await prisma.chatParticipant.updateMany({
             where: { room_id: roomId, user_id: userId },
-            data: { last_read_at: new Date() }
+            data: { last_read_at: null }
         });
+    }
+
+    async markRoomAsRead(roomId: string, userId: string) {
+        const readAt = new Date();
+        await prisma.$transaction([
+            prisma.chatParticipant.updateMany({
+                where: { room_id: roomId, user_id: userId },
+                data: { last_read_at: readAt }
+            }),
+            prisma.chatMessage.updateMany({
+                where: { room_id: roomId, sender_id: { not: userId }, is_read: false },
+                data: { is_read: true }
+            })
+        ]);
+        SocketService.emitToRoom(roomId, 'chat:messages_read', { room_id: roomId, reader_id: userId, read_at: readAt.toISOString() });
     }
 
     async getUnreadCount(userId: string): Promise<number> {
@@ -417,6 +523,43 @@ export class ChatService {
         });
 
         return room;
+    }
+
+    async addGroupMembers(roomId: string, actorId: string, memberIds: string[]) {
+        const room = await prisma.chatRoom.findFirst({ where: { id: roomId, is_group: true } });
+        if (!room) throw new Error('Group not found');
+        const actor = await prisma.chatParticipant.findUnique({ where: { room_id_user_id: { room_id: roomId, user_id: actorId } } });
+        if (!actor || actor.role !== 'admin') throw new Error('Only group admins can add members');
+        const ids = [...new Set(memberIds)].filter(id => id && id !== actorId);
+        if (!ids.length) throw new Error('Choose at least one member');
+        if (ids.length > 100) throw new Error('You can add up to 100 members at a time');
+        const users = await prisma.user.findMany({ where: { id: { in: ids }, school_id: room.school_id }, select: { id: true, branch_id: true, role: true } });
+        if (users.length !== ids.length) throw new Error('One or more users are not available in this school');
+        const roomBranch = room.branch_id;
+        if (roomBranch) {
+            const blocked = users.some(user => user.branch_id && user.branch_id !== roomBranch && !['ADMIN','PROPRIETOR','SUPER_ADMIN','PARENT'].includes(String(user.role).toUpperCase()));
+            if (blocked) throw new Error('You can only add members from this group’s branch');
+        }
+        await prisma.chatParticipant.createMany({
+            data: ids.map(user_id => ({ room_id: roomId, user_id, role: 'member', school_id: room.school_id, branch_id: room.branch_id })),
+            skipDuplicates: true
+        });
+        ids.forEach(userId => SocketService.emitToUser(userId, 'user:chat_update', { action: 'new_room', roomId, roomName: room.name, isGroup: true }));
+        const participants = await prisma.chatParticipant.findMany({ where: { room_id: roomId } });
+        const directory = await this.loadChatUserDirectory(participants.map(p => p.user_id), room.school_id);
+        return participants.map(participant => ({ ...participant, user: directory.get(participant.user_id) ?? null }));
+    }
+
+    async removeGroupMember(roomId: string, actorId: string, memberId: string) {
+        const room = await prisma.chatRoom.findFirst({ where: { id: roomId, is_group: true } });
+        if (!room) throw new Error('Group not found');
+        const actor = await prisma.chatParticipant.findUnique({ where: { room_id_user_id: { room_id: roomId, user_id: actorId } } });
+        if (!actor || actor.role !== 'admin') throw new Error('Only group admins can remove members');
+        if (memberId === room.creator_id) throw new Error('The group creator cannot be removed');
+        const result = await prisma.chatParticipant.deleteMany({ where: { room_id: roomId, user_id: memberId } });
+        if (!result.count) throw new Error('Member not found in this group');
+        SocketService.emitToUser(memberId, 'user:chat_update', { action: 'room_removed', roomId });
+        return { success: true };
     }
 
     private formatContact(user: any, roleLabel: string) {

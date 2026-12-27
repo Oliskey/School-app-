@@ -147,7 +147,7 @@ const LibraryScreen: React.FC<LibraryScreenProps> = ({ navigateTo }) => {
     const sortedGroups = Object.keys(resourcesBySubject).sort();
 
     return (
-        <div className="flex flex-col h-full bg-gray-50">
+        <div className="flex flex-col h-full bg-white">
             {/* Subject Filters */}
             <div className="p-4 bg-white/80 backdrop-blur-sm border-b border-gray-200 sticky top-0 z-10 space-y-3">
                 {/* Language Filter Row */}
