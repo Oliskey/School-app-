@@ -203,7 +203,18 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [resolvedId]);
     const [typingUsers, setTypingUsers]           = useState<string[]>([]);
+    const [recordingUserIds, setRecordingUserIds] = useState<string[]>([]);
     const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
+    useEffect(() => {
+        if (!socket) return;
+        const applyRecording = ({ roomId, userId, isRecording }: { roomId: string; userId: string; isRecording: boolean }) => {
+            if (roomId !== activeConversationId || userId === effectiveUserId) return;
+            setRecordingUserIds(previous => isRecording ? (previous.includes(userId) ? previous : [...previous, userId]) : previous.filter(id => id !== userId));
+        };
+        socket.on('user:recording', applyRecording);
+        return () => socket.off('user:recording', applyRecording);
+    }, [socket, activeConversationId, effectiveUserId]);
+
     useEffect(() => {
         if (!socket) return;
         const applySnapshot = ({ userIds }: { userIds: string[] }) => setOnlineUserIds(userIds || []);
@@ -571,6 +582,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                 setPendingAttachments(prev => [...prev, { file: voiceFile, previewUrl: URL.createObjectURL(blob), type: 'audio' }]);
             };
             recorder.start();
+            if (activeConversationId) socket?.emit('recording', { roomId: activeConversationId, isRecording: true });
             setIsRecordingVoice(true);
         } catch (error: any) {
             toast.error(error?.name === 'NotAllowedError' ? 'Allow microphone access to record a voice message.' : 'Could not start voice recording.');
@@ -580,6 +592,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const stopVoiceRecording = () => {
         if (mediaRecorderRef.current?.state === 'recording') {
             mediaRecorderRef.current.stop();
+            if (activeConversationId) socket?.emit('recording', { roomId: activeConversationId, isRecording: false });
             setIsRecordingVoice(false);
         }
     };
@@ -1071,7 +1084,9 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                     Mark unread
                                                 </button>
                                             )}
-                                            {typingUsers.length > 0 ? (
+                                            {recordingUserIds.length > 0 ? (
+                                                 <p className="text-xs text-red-500 font-medium">Recording audio…</p>
+                                             ) : typingUsers.length > 0 ? (
                                                 <p className="text-xs text-green-500 font-medium">typing…</p>
                                             ) : isPendingChat ? (
                                                 <p className="text-xs text-gray-400">Send a message to start chatting</p>
