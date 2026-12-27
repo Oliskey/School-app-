@@ -115,7 +115,7 @@ const BranchTransferScreen: React.FC<BranchTransferScreenProps> = ({ handleBack 
 
     if (!isMainAdmin) {
         return (
-            <div className="flex flex-col items-center justify-center h-full bg-gray-50 p-8 text-center">
+            <div className="flex flex-col items-center justify-center h-full bg-white p-8 text-center">
                 <ShieldAlert className="w-14 h-14 text-amber-500 mb-4" />
                 <h3 className="text-xl font-bold text-gray-800">Restricted</h3>
                 <p className="text-gray-500 mt-2 max-w-md">Only the main branch administrator can transfer users or change branch assignments.</p>
@@ -124,7 +124,7 @@ const BranchTransferScreen: React.FC<BranchTransferScreenProps> = ({ handleBack 
     }
 
     return (
-        <div className="min-h-full bg-gray-50">
+        <div className="min-h-full bg-white">
             <div className="bg-white border-b border-gray-200 px-4 py-4 sticky top-0 z-20 flex items-center gap-3">
                 {handleBack && (
                     <motion.button whileTap={{ scale: 0.9 }} onClick={handleBack} className="p-2 rounded-lg hover:bg-gray-100" aria-label="Back">
