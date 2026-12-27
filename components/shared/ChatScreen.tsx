@@ -410,7 +410,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
 
     // File upload
     const [isUploading, setIsUploading]           = useState(false);
-    const [pendingAttachments, setPendingAttachments] = useState<{ file: File; previewUrl: string; type: 'image' | 'video' }[]>([]);
+    const [pendingAttachments, setPendingAttachments] = useState<{ file: File; previewUrl: string; type: 'image' | 'video' | 'document' }[]>([]);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const pendingAttachmentsRef = useRef(pendingAttachments);
     useEffect(() => { pendingAttachmentsRef.current = pendingAttachments; }, [pendingAttachments]);
@@ -439,9 +439,21 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
 
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (!e.target.files) return;
+        const allowedTypes = new Set([
+            'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp',
+            'video/mp4', 'video/webm',
+            'application/pdf', 'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/vnd.ms-excel',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'application/vnd.ms-powerpoint',
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            'text/plain', 'text/csv'
+        ]);
         (Array.from(e.target.files) as File[]).forEach(file => {
-            if (file.size > 5 * 1024 * 1024) { toast.error(`"${file.name}" is too large (max 5MB)`); return; }
-            const type = file.type.startsWith('image/') ? 'image' : 'video';
+            if (file.size > 4 * 1024 * 1024) { toast.error(`"${file.name}" is too large (max 4MB)`); return; }
+            if (!allowedTypes.has(file.type)) { toast.error(`"${file.name}" is not a supported file type.`); return; }
+            const type = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : 'document';
             setPendingAttachments(prev => [...prev, { file, previewUrl: URL.createObjectURL(file), type }]);
         });
         if (fileInputRef.current) fileInputRef.current.value = '';
@@ -811,7 +823,14 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                                                 {msg.type === 'video' && msg.mediaUrl && (
                                                                     <video src={msg.mediaUrl} controls className="rounded-xl mb-1.5 max-w-full max-h-48" />
                                                                 )}
-                                                                {msg.content && <span>{msg.content}</span>}
+                                                                {msg.type === 'document' && msg.mediaUrl && (
+                                                                    <a href={msg.mediaUrl} target="_blank" rel="noopener noreferrer" download
+                                                                        className={`flex items-center gap-2 mb-1.5 rounded-lg px-3 py-2 ${isMe ? 'bg-white/15 text-white' : 'bg-gray-50 text-indigo-700 border border-gray-200'}`}>
+                                                                        <span className="text-lg" aria-hidden="true">📄</span>
+                                                                        <span className="min-w-0 break-all underline">{msg.content || 'Download file'}</span>
+                                                                    </a>
+                                                                )}
+                                                                {msg.content && msg.type !== 'document' && <span>{msg.content}</span>}
                                                             </div>
 
                                                             <button
@@ -872,7 +891,10 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                             <div key={i} className="relative flex-shrink-0">
                                                 {att.type === 'image'
                                                     ? <img src={att.previewUrl} alt="preview" className="w-16 h-16 object-cover rounded-xl border border-gray-200 shadow-sm" />
-                                                    : <div className="w-16 h-16 bg-gray-100 rounded-xl flex items-center justify-center border border-gray-200 text-xs text-gray-500">Video</div>
+                                                    : <div className="w-16 h-16 bg-gray-100 rounded-xl flex flex-col items-center justify-center border border-gray-200 text-[10px] text-gray-600 px-1 text-center">
+                                                        <span className="text-lg" aria-hidden="true">{att.type === 'video' ? '▶' : '📄'}</span>
+                                                        <span className="truncate w-full">{att.file.name}</span>
+                                                      </div>
                                                 }
                                                 {/* Always-visible remove button — 28px, safe for thumb */}
                                                 <button
@@ -938,7 +960,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
                                     </button>
 
                                     {/* Attach button — 44×44 touch target */}
-                                    <input type="file" ref={fileInputRef} className="hidden" multiple accept="image/*,video/*" onChange={handleFileSelect} />
+                                    <input type="file" ref={fileInputRef} className="hidden" multiple accept="image/*,video/mp4,video/webm,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" onChange={handleFileSelect} />
                                     <button
                                         type="button"
                                         onClick={() => fileInputRef.current?.click()}
