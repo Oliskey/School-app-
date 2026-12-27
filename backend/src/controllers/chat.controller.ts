@@ -224,7 +224,7 @@ export const createGroupChat = async (req: AuthRequest, res: Response) => {
 export const addGroupMembers = async (req: AuthRequest, res: Response) => {
     try {
         const actorId = req.user?.id;
-        const { roomId } = req.params;
+        const roomId = String(req.params.roomId || '');
         const { memberIds } = req.body;
         if (!actorId) return res.status(401).json({ message: 'Unauthorized' });
         if (!Array.isArray(memberIds) || !memberIds.length) return res.status(400).json({ message: 'memberIds is required' });
@@ -241,7 +241,8 @@ export const addGroupMembers = async (req: AuthRequest, res: Response) => {
 export const removeGroupMember = async (req: AuthRequest, res: Response) => {
     try {
         const actorId = req.user?.id;
-        const { roomId, memberId } = req.params;
+        const roomId = String(req.params.roomId || '');
+        const memberId = String(req.params.memberId || '');
         if (!actorId) return res.status(401).json({ message: 'Unauthorized' });
         const result = await chatService.removeGroupMember(roomId, actorId, memberId);
         res.json(result);
@@ -255,7 +256,8 @@ export const removeGroupMember = async (req: AuthRequest, res: Response) => {
 export const editChatMessage = async (req: AuthRequest, res: Response) => {
     try {
         const userId = req.user?.id;
-        const { roomId, messageId } = req.params;
+        const roomId = String(req.params.roomId || '');
+        const messageId = String(req.params.messageId || '');
         const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
         if (!userId) return res.status(401).json({ message: 'Unauthorized' });
         if (!(await isRoomParticipant(roomId, userId)) || !content) return res.status(400).json({ message: 'A valid message and room membership are required' });
