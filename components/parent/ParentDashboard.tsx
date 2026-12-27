@@ -459,9 +459,9 @@ const ChildDetailScreen = ({ student, initialTab, navigateTo, schoolId, currentB
         </motion.button>
     );
     return (
-        <div className="flex flex-col h-full bg-gray-50">
+        <div className="flex flex-col h-full bg-white">
             <div className="p-4 bg-white flex items-center space-x-4"><img src={student.avatarUrl} alt={student.name} className="w-16 h-16 rounded-full object-cover border-4 border-green-100" /><div><h3 className="text-xl font-bold text-gray-800">{student.name}</h3><p className="text-gray-700 font-medium">{getFormattedClassName(student.grade, student.section)}{student.curriculum_type ? ` · ${formatCurriculumLabel(student.curriculum_type)}` : ''}</p></div></div>
-            <div className="px-4 py-2 bg-white"><div className="flex space-x-1 bg-gray-200 p-1 rounded-lg"><TabButton id="academics" label="Academics" /><TabButton id="behavior" label="Behavior" /><TabButton id="attendance" label="Attendance" /></div></div>
+            <div className="px-4 py-2 bg-white border-b border-gray-100"><div className="flex space-x-1 bg-gray-50 p-1 rounded-xl"><TabButton id="academics" label="Academics" /><TabButton id="behavior" label="Behavior" /><TabButton id="attendance" label="Attendance" /></div></div>
             <div className="flex-grow overflow-y-auto">
                 <AnimatePresence mode="wait">
                     <motion.div key={activeTab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }}>
@@ -737,8 +737,8 @@ const ParentDashboard: React.FC<ParentDashboardProps> = ({ onLogout, setIsHomePa
 
     // Safety check for Component rendering
     const ComponentToRender = viewComponents[view] || (() => (
-        <div className="flex flex-col items-center justify-center h-[60vh] p-8 text-center bg-gray-50 rounded-3xl m-4">
-            <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full">
+        <div className="flex flex-col items-center justify-center h-[60vh] p-8 text-center bg-white rounded-3xl m-4">
+            <div className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm max-w-md w-full">
                 <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
                     <ExclamationCircleIcon className="w-8 h-8 text-amber-600" />
                 </div>
@@ -770,7 +770,7 @@ const ParentDashboard: React.FC<ParentDashboardProps> = ({ onLogout, setIsHomePa
 
     if (profileError && !parentId) {
         return (
-            <div className="flex flex-col items-center justify-center h-screen p-6 text-center bg-gray-50">
+            <div className="flex flex-col items-center justify-center h-screen p-6 text-center bg-white">
                 <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full">
                     <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                         <span className="text-3xl">👪</span>
