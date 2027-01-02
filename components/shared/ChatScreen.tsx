@@ -144,6 +144,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const { user }    = useAuth();
     const { profile } = useProfile();
     const { socket }  = useSocket();
+    const effectiveUserId = currentUserId || user?.id;
     const theme = THEME_STYLES[themeColor] || THEME_STYLES.indigo;
 
     // Inject keyframes once
@@ -257,7 +258,6 @@ const ChatScreen: React.FC<ChatScreenProps> = ({
     const outgoingMessagesRef = useRef<Map<string, any>>(new Map());
     const optimisticMessageSequenceRef = useRef(0);
 
-    const effectiveUserId = currentUserId || user?.id;
 
     const [pendingTargetUserId]  = useState<string | undefined>(targetUserId);
     const [pendingTargetName]    = useState<string | undefined>(targetUserName);
