@@ -462,6 +462,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             }
         } catch (err: any) {
             console.error("Demo Database Login failed:", err);
+            // Let the login screen show the real failure instead of silently
+            // returning to the dashboard without an authenticated session.
+            throw err;
         } finally {
             if (seq === authActionSeqRef.current) setLoading(false);
         }
